@@ -1,0 +1,7 @@
+step,name,rows_before,rows_affected,rows_after,notes
+0,Raw orders loaded,340249,0,340249,Immutable source data/raw/orders.csv
+1,Standardize UTC->IST timestamps & city names,340249,102224,340249,"102,224 raw legacy_pos rows converted UTC->IST (+5:30); 13 raw city spellings -> 4 canonical (0 unknown). After dedup: 17,377 night/day flips, 199 launch-boundary flips."
+2,Deduplicate on exact order_id,340249,-3702,336547,"Removed 3,702 extra duplicate rows (3,685 non-test + 17 test). App rows preferred over legacy_pos (identical post-normalization)."
+3,Remove test orders (is_test = TRUE),336547,-900,335647,"Removed 900 unique test orders (917 raw rows; all C_TEST_QA, gmv=1.0)."
+4,Separate & link refund rows (-R -> parent order),335647,-10005,325642,"10,005 unique refunds (10,128 raw) joined onto DELIVERED parent orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23)."
+5,Separate cancelled orders (keep delivered only),325642,-8661,316981,"8,661 unique cancelled orders (8,793 raw) saved to cancelled_orders.parquet. Clean delivered orders = 316,981 (143,255 pre-day, 0 pre-night, 144,383 post-day, 29,343 post-night)."
