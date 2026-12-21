@@ -1,0 +1,5 @@
+city,control_users,control_pct,treat_users,treat_pct,diff_pp
+Bengaluru,7119,34.059,7255,34.387,0.328
+Gurugram,3798,18.171,3729,17.675,-0.496
+Hyderabad,3731,17.85,3727,17.665,-0.185
+Mumbai,6254,29.921,6387,30.273,0.352
