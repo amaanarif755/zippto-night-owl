@@ -12,9 +12,19 @@ Are late-night (00:00–04:00 IST) deliveries making or losing money for Zippto?
 - `tests/` — Automated data quality & reconciliation tests
 - `decisions.md` — Analytical definitions, cleaning log & AI judgment log
 
-## Setup
+## Live Dashboard (Streamlit Community Cloud)
+> **If the dashboard is asleep, click "Yes, get this app back up!" and wait for it to load.**
+> (Streamlit Community Cloud puts idle apps to sleep after 12 hours without traffic.)
+
+The dashboard (`app/streamlit_app.py`) runs 100% from small committed files in `data/processed/` (`dashboard_orders.parquet`, `dashboard_store_nights.parquet`, and pre-computed M2–M4 CSV/JSON summaries) — no `data/raw/` or `.duckdb` file required.
+
+## Setup (Local)
 ```bash
 pip install -r requirements.txt
 python src/run_cleaning.py
-pytest
+python src/run_m2_m3.py
+python analysis/experiment.py
+python src/export_dashboard_data.py
+pytest -v
+streamlit run app/streamlit_app.py
 ```

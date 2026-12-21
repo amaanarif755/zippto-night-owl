@@ -1,0 +1,217 @@
+"""Shared data loading and metric calculation logic for the Streamlit dashboard.
+
+Strictly reads committed files in data/processed/ — ZERO dependency on data/raw/
+or any .duckdb file. Night store cost (`allocated_night_store_cost`) is pre-allocated
+to each order in SQL BEFORE any dashboard filtering takes place.
+"""
+
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+PROC = ROOT / "data" / "processed"
+
+SCENARIO_LABELS = {
+    "primary": "Primary (cost_sheet.json)",
+    "ref22": "Sensitivity: -22% of refund",
+    "ref100": "Sensitivity: -100% of refund",
+}
+
+
+def load_dashboard_orders(path: Path | None = None) -> pd.DataFrame:
+    """Load pre-allocated order parquet and compute exact order-level derived columns."""
+    src = path or (PROC / "dashboard_orders.parquet")
+    df = pd.read_parquet(src)
+    for col in (
+        "gmv",
+        "discount",
+        "delivery_fee",
+        "refund_gmv",
+        "delivered_minutes",
+        "rider_cost",
+        "packaging_cost",
+        "allocated_night_store_cost",
+    ):
+        df[col] = df[col].astype("float64")
+    df["net_gmv"] = df["gmv"] - df["refund_gmv"]
+    df["gross_margin_goods"] = 0.22 * (df["gmv"] - df["discount"])
+    df["net_revenue"] = df["gross_margin_goods"] + df["delivery_fee"]
+    df["cm_before_store_primary"] = df["net_revenue"] - df["rider_cost"] - df["packaging_cost"]
+    df["cm_before_store_ref22"] = df["cm_before_store_primary"] - 0.22 * df["refund_gmv"]
+    df["cm_before_store_ref100"] = df["cm_before_store_primary"] - 1.00 * df["refund_gmv"]
+    df["cm_after_store_primary"] = df["cm_before_store_primary"] - df["allocated_night_store_cost"]
+    df["cm_after_store_ref22"] = df["cm_before_store_ref22"] - df["allocated_night_store_cost"]
+    df["cm_after_store_ref100"] = df["cm_before_store_ref100"] - df["allocated_night_store_cost"]
+    return df
+
+
+def load_store_nights(path: Path | None = None) -> pd.DataFrame:
+    src = path or (PROC / "dashboard_store_nights.parquet")
+    return pd.read_parquet(src)
+
+
+def cm_cols(scenario: str) -> tuple[str, str]:
+    if scenario not in SCENARIO_LABELS:
+        raise ValueError(f"Unknown scenario: {scenario}")
+    return f"cm_before_store_{scenario}", f"cm_after_store_{scenario}"
+
+
+def filter_orders(
+    df: pd.DataFrame,
+    cities: list[str] | None = None,
+    hour_bands: list[str] | None = None,
+    weeks: list[int] | None = None,
+    experiment_groups: list[str] | None = None,
+    store_id: str | None = None,
+) -> pd.DataFrame:
+    mask = np.ones(len(df), dtype=bool)
+    if cities is not None:
+        mask &= df["city"].isin(cities).to_numpy()
+    if hour_bands is not None:
+        mask &= df["hour_band"].isin(hour_bands).to_numpy()
+    if weeks is not None:
+        mask &= df["week_num"].isin(weeks).to_numpy()
+    if experiment_groups is not None:
+        mask &= df["experiment_group"].isin(experiment_groups).to_numpy()
+    if store_id is not None:
+        mask &= (df["store_id"] == store_id).to_numpy()
+    return df.loc[mask]
+
+
+def compute_repeat_stats(df: pd.DataFrame) -> tuple[int, int, float]:
+    """Compute repeat rate dynamically from distinct customers in the filtered slice."""
+    if df.empty:
+        return 0, 0, np.nan
+    counts = df["customer_id"].value_counts()
+    n_cust = int(len(counts))
+    n_rep = int((counts >= 2).sum())
+    return n_cust, n_rep, (100.0 * n_rep / n_cust) if n_cust > 0 else np.nan
+
+
+def compute_kpis(df: pd.DataFrame, scenario: str = "primary") -> dict:
+    """Compute core KPIs on a filtered orders DataFrame."""
+    pre_col, post_col = cm_cols(scenario)
+    orders = int(len(df))
+    if orders == 0:
+        return {
+            "orders": 0,
+            "gross_gmv": 0.0,
+            "refund_gmv": 0.0,
+            "net_gmv": 0.0,
+            "refund_rate_pct": np.nan,
+            "aov_gross": np.nan,
+            "avg_discount": np.nan,
+            "avg_delivery_fee": np.nan,
+            "avg_net_revenue": np.nan,
+            "avg_rider_cost": np.nan,
+            "avg_packaging_cost": np.nan,
+            "avg_store_cost": np.nan,
+            "total_store_cost": 0.0,
+            "cm_before_store_per_order": np.nan,
+            "cm_after_store_per_order": np.nan,
+            "total_cm_after_store": 0.0,
+            "unique_customers": 0,
+            "repeat_customers": 0,
+            "repeat_rate_pct": np.nan,
+            "on_time_pct": np.nan,
+            "avg_promised_min": np.nan,
+            "avg_delivered_min": np.nan,
+            "has_night": False,
+            "has_day": False,
+            "promise_note": "No matching orders",
+        }
+
+    gross_gmv = float(df["gmv"].sum())
+    refund_gmv = float(df["refund_gmv"].sum())
+    net_gmv = gross_gmv - refund_gmv
+    total_store_cost = float(df["allocated_night_store_cost"].sum())
+    total_cm_pre = float(df[pre_col].sum())
+    total_cm_post = float(df[post_col].sum())
+    n_cust, n_rep, repeat_pct = compute_repeat_stats(df)
+
+    bands = set(df["hour_band"].unique())
+    has_night = "night" in bands
+    has_day = "day" in bands
+    if has_night and has_day:
+        promise_note = "Night orders promise 15 min vs Day 10 min (not apples-to-apples)"
+    elif has_night:
+        promise_note = "Night promise: 15 min (day orders promise 10 min)"
+    else:
+        promise_note = "Day promise: 10 min (night orders promise 15 min)"
+
+    return {
+        "orders": orders,
+        "gross_gmv": gross_gmv,
+        "refund_gmv": refund_gmv,
+        "net_gmv": net_gmv,
+        "refund_rate_pct": 100.0 * refund_gmv / gross_gmv if gross_gmv > 0 else np.nan,
+        "aov_gross": gross_gmv / orders,
+        "avg_discount": float(df["discount"].mean()),
+        "avg_delivery_fee": float(df["delivery_fee"].mean()),
+        "avg_net_revenue": float(df["net_revenue"].mean()),
+        "avg_rider_cost": float(df["rider_cost"].mean()),
+        "avg_packaging_cost": float(df["packaging_cost"].mean()),
+        "avg_store_cost": total_store_cost / orders,
+        "total_store_cost": total_store_cost,
+        "cm_before_store_per_order": total_cm_pre / orders,
+        "cm_after_store_per_order": total_cm_post / orders,
+        "total_cm_after_store": total_cm_post,
+        "unique_customers": n_cust,
+        "repeat_customers": n_rep,
+        "repeat_rate_pct": repeat_pct,
+        "on_time_pct": 100.0 * float(df["is_on_time"].mean()),
+        "avg_promised_min": float(df["promised_minutes"].mean()),
+        "avg_delivered_min": float(df["delivered_minutes"].mean()),
+        "has_night": has_night,
+        "has_day": has_day,
+        "promise_note": promise_note,
+    }
+
+
+def summarize_by_group(
+    df: pd.DataFrame, group_cols: list[str], scenario: str = "primary"
+) -> pd.DataFrame:
+    """Aggregate filtered orders by group_cols using pre-allocated store costs."""
+    pre_col, post_col = cm_cols(scenario)
+    if df.empty:
+        return pd.DataFrame()
+
+    agg = (
+        df.groupby(group_cols, observed=True)
+        .agg(
+            orders=("order_id", "count"),
+            gross_gmv=("gmv", "sum"),
+            refund_gmv=("refund_gmv", "sum"),
+            net_gmv=("net_gmv", "sum"),
+            total_net_rev=("net_revenue", "sum"),
+            total_rider_cost=("rider_cost", "sum"),
+            total_packaging_cost=("packaging_cost", "sum"),
+            total_store_cost=("allocated_night_store_cost", "sum"),
+            total_cm_pre=(pre_col, "sum"),
+            total_cm_post=(post_col, "sum"),
+            on_time_orders=("is_on_time", "sum"),
+            avg_promised_min=("promised_minutes", "mean"),
+            avg_delivered_min=("delivered_minutes", "mean"),
+            unique_customers=("customer_id", "nunique"),
+        )
+        .reset_index()
+    )
+
+    # Repeat customers per group computed strictly from distinct customers in each group
+    cust_grp = df.groupby(group_cols + ["customer_id"], observed=True).size()
+    rep_grp = (cust_grp >= 2).groupby(level=list(range(len(group_cols))), observed=True).sum().reset_index(name="repeat_customers")
+    agg = agg.merge(rep_grp, on=group_cols, how="left")
+    agg["repeat_customers"] = agg["repeat_customers"].fillna(0).astype(int)
+
+    agg["aov_gross"] = agg["gross_gmv"] / agg["orders"]
+    agg["avg_net_rev"] = agg["total_net_rev"] / agg["orders"]
+    agg["avg_rider_cost"] = agg["total_rider_cost"] / agg["orders"]
+    agg["avg_packaging_cost"] = agg["total_packaging_cost"] / agg["orders"]
+    agg["avg_store_cost"] = agg["total_store_cost"] / agg["orders"]
+    agg["cm_pre_store"] = agg["total_cm_pre"] / agg["orders"]
+    agg["cm_post_store"] = agg["total_cm_post"] / agg["orders"]
+    agg["on_time_pct"] = 100.0 * agg["on_time_orders"] / agg["orders"]
+    agg["refund_rate_pct"] = 100.0 * agg["refund_gmv"] / agg["gross_gmv"]
+    agg["repeat_rate_pct"] = 100.0 * agg["repeat_customers"] / agg["unique_customers"]
+    return agg
