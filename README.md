@@ -19,6 +19,9 @@ Are late-night (00:00–04:00 IST) deliveries making or losing money for Zippto?
 The dashboard (`app/streamlit_app.py`) runs 100% from small committed files in `data/processed/` (`dashboard_orders.parquet`, `dashboard_store_nights.parquet`, and pre-computed M2–M4 CSV/JSON summaries) — no `data/raw/` or `.duckdb` file required.
 
 ## Setup (Local)
+1. Download the dataset from [zippto_night_owl_v1.1.zip](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797833337810-zippto_night_owl_v1.1.zip) and unzip all files into `data/raw/` (gitignored — never committed).
+2. Install dependencies and run the full pipeline + test suite:
+
 ```bash
 pip install -r requirements.txt
 python src/run_cleaning.py
@@ -28,3 +31,5 @@ python src/export_dashboard_data.py
 pytest -v
 streamlit run app/streamlit_app.py
 ```
+
+*(Running the dashboard alone only needs the committed files in `data/processed/` — `data/raw/` and `.duckdb` are only needed to rebuild outputs and run the full 31-test suite.)*

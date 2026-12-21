@@ -413,7 +413,7 @@ with tab_overview:
                 plot_bgcolor="#FFFFFF",
                 paper_bgcolor="#FFFFFF",
             )
-            st.plotly_chart(fig_wf, use_container_width=True)
+            st.plotly_chart(fig_wf, width="stretch")
 
     # 2. Margin per Order by City × Hour Band (filtered!)
     with c_right:
@@ -439,7 +439,7 @@ with tab_overview:
                 paper_bgcolor="#FFFFFF",
                 legend_title_text="Hour Band",
             )
-            st.plotly_chart(fig_cb, use_container_width=True)
+            st.plotly_chart(fig_cb, width="stretch")
 
     c_b1, c_b2 = st.columns(2)
 
@@ -477,7 +477,7 @@ with tab_overview:
             plot_bgcolor="#FFFFFF",
             paper_bgcolor="#FFFFFF",
         )
-        st.plotly_chart(fig_hr, use_container_width=True)
+        st.plotly_chart(fig_hr, width="stretch")
 
     # 4. Night Break-Even Orders per Store-Night by City (since launch baseline)
     with c_b2:
@@ -516,7 +516,7 @@ with tab_overview:
                 plot_bgcolor="#FFFFFF",
                 paper_bgcolor="#FFFFFF",
             )
-            st.plotly_chart(fig_be, use_container_width=True)
+            st.plotly_chart(fig_be, width="stretch")
             st.caption("Full post-launch 56-night grid (`224` store-nights/city × `₹2,300`). Night is a volume/density problem, not a variable-cost problem.")
 
 
@@ -560,7 +560,7 @@ with tab_drill:
             "On-Time %": "{:.2f}%",
             "Refund %": "{:.2f}%",
         }),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -618,7 +618,7 @@ with tab_drill:
             "Repeat %": "{:.2f}%",
             "On-Time %": "{:.2f}%",
         }),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.caption(
@@ -671,7 +671,7 @@ with tab_drill:
             cm_post_col: f"CM ({scenario}) (₹)",
         }
     )
-    st.dataframe(disp_orders, use_container_width=True, hide_index=True)
+    st.dataframe(disp_orders, width="stretch", hide_index=True)
     csv_bytes = store_orders[order_cols].to_csv(index=False).encode("utf-8")
     st.download_button(
         label=f"Download {drill_store} filtered orders (CSV)",
@@ -747,7 +747,7 @@ with tab_exp:
             plot_bgcolor="#FFFFFF",
             paper_bgcolor="#FFFFFF",
         )
-        st.plotly_chart(fig_nov, use_container_width=True)
+        st.plotly_chart(fig_nov, width="stretch")
         tr = refs["m4_summary"]["novelty_linear_trend"]
         st.caption(
             f"Linear decay slope: **{tr['slope_pct_pts_per_week']:.2f} pp/week** (R = {tr['r_value']:.3f}, p = {tr['p_value']:.4f}). "
@@ -773,7 +773,7 @@ with tab_exp:
                 "ci_high": "{:+.4f}",
                 "p_value": "{:.4f}",
             }),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         st.caption(
@@ -815,7 +815,7 @@ with tab_exp:
             "Total CM Diff (₹)": "{:+.2f}",
             "CM p (Holm)": "{:.4f}",
         }),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -823,13 +823,13 @@ with tab_exp:
         st.markdown("**Post-selection AOV** *(ordering users only — selection caveat):*")
         st.dataframe(
             refs["m4_aov"][["segment", "control_aov", "treat_aov", "diff", "ci_low", "ci_high", "p_value_cluster_z"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         st.markdown("**Pre-launch randomisation balance (W1–W8):**")
         st.dataframe(
             refs["m4_balance"][["label", "control_mean", "treat_mean", "diff", "ci_low", "ci_high", "p_value"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         st.markdown("**Key Limitations:**")
@@ -845,7 +845,7 @@ with tab_q12:
     st.caption("All answers reflect cleaned, delivered orders with UTC→IST conversion, parent-attributed refunds, and the 896-store-night grid.")
     for item in refs["m3_answers"]:
         with st.expander(f"**{item['id']}:** {item['question']}", expanded=item["id"] in ("Q1", "Q6", "Q7", "Q12")):
-            st.dataframe(pd.DataFrame(item["result"]), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(item["result"]), width="stretch", hide_index=True)
             st.code(item["sql"], language="sql")
 
 
@@ -856,7 +856,7 @@ with tab_dq:
     dq1, dq2 = st.columns([1.2, 1])
     with dq1:
         st.markdown("#### Cleaning Pipeline Row Audit (M1)")
-        st.dataframe(refs["cleaning_log"], use_container_width=True, hide_index=True)
+        st.dataframe(refs["cleaning_log"], width="stretch", hide_index=True)
     with dq2:
         st.markdown("#### Record Funnel (`orders.csv` → `clean_orders`)")
         cl = refs["cleaning_log"]
@@ -876,7 +876,7 @@ with tab_dq:
             )
         )
         fig_fn.update_layout(height=340, margin=dict(l=20, r=20, t=20, b=20))
-        st.plotly_chart(fig_fn, use_container_width=True)
+        st.plotly_chart(fig_fn, width="stretch")
 
     st.markdown("#### Subtle Traps Caught & Shared-Assumption Lesson (M7)")
     st.markdown(
