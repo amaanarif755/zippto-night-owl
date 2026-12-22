@@ -258,7 +258,7 @@ def load_all_facts() -> dict:
 
 
 CSS = """
-@page { size: A4; margin: 10mm 11.5mm 10.5mm 11.5mm; }
+@page { size: A4; margin: 9mm 11.5mm 9mm 11.5mm; }
 @page memo { size: A4; margin: 10mm 12mm 10mm 12mm; }
 * { box-sizing: border-box; }
 body {
@@ -343,7 +343,7 @@ th {
 }
 th.left, td.left { text-align: left; }
 td {
-  padding: 3.5px 5.5px; border-bottom: 0.5px solid #CBD5E1; text-align: right;
+  padding: 2.8px 5px; border-bottom: 0.5px solid #CBD5E1; text-align: right;
   vertical-align: top;
 }
 tr:nth-child(even) td { background: #F8FAFC; }

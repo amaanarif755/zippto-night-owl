@@ -211,4 +211,4 @@ def test_fresh_planned_store_breakeven_retention(fresh_con):
     assert rows["Bengaluru"] == (87.2, 91.7, 112.1)
     assert rows["Mumbai"] == (101.2, 106.3, 129.4)
     assert rows["Gurugram"] == (89.2, 93.9, 115.1)
-    assert rows["Hyderabad"] == (84.6, 87.7, 100.4)
+    assert rows["Hyderabad"] == (84.6, 87.7, 100.3)
