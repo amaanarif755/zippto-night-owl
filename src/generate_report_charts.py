@@ -89,8 +89,8 @@ def fig1_margin_waterfall():
         ax.set_xticklabels(labels, fontsize=7.6)
         ax.set_title(title, fontsize=9.2, fontweight="bold", color=NAVY, pad=10)
         if title.startswith("Night"):
-            ax.annotate("Pre-store CM:\n+₹48.71/order", xy=(3.5, 48.7), xytext=(2.4, 96),
-                        arrowprops=dict(arrowstyle="->", color=SLATE, lw=0.8),
+            ax.annotate("Pre-store CM:\n+₹48.71/order", xy=(3.0, 48.71), xytext=(4.35, 118),
+                        arrowprops=dict(arrowstyle="->", color=SLATE, lw=0.9),
                         fontsize=7.3, color=SLATE, ha="center",
                         bbox=dict(boxstyle="round,pad=0.25", fc="#F8FAFC", ec="#CBD5E1"))
 
@@ -156,7 +156,8 @@ def fig3_novelty_decay():
 
     for xi, yi in zip(x, y):
         offset = 12 if xi not in (1, 2) else 10
-        ax.annotate(f"{yi:+.1f}%", (xi, yi), textcoords="offset points", xytext=(0, offset),
+        lbl = f"{yi:+.2f}%" if abs(yi) < 0.1 else f"{yi:+.1f}%"
+        ax.annotate(lbl, (xi, yi), textcoords="offset points", xytext=(0, offset),
                     ha="center", fontsize=7.2, fontweight="bold", color=NAVY)
 
     ax.annotate("No measurable lift in W8\n(95% CI: −7.1% to +7.5%)", xy=(8, y[-1]),

@@ -134,7 +134,7 @@ code { background: #F1F5F9; padding: 0.5px 3px; border-radius: 3px; font-size: 7
   <h2>Evidence (Observed Data — No Projections)</h2>
   <ul>
     <li><b>(a) Fixed store cost turns positive orders negative.</b> Each night order covers its rider (₹58.00) and packaging (₹7.00), leaving <b class="pos">+₹48.71</b> before store cost — positive in all 4 cities even without restoring the ₹25 fee — but that does not pay the <b>₹70.23</b> store cost per order (₹2,300/store-night), leaving <b class="neg">−₹21.52</b> per order.</li>
-    <li><b>(b) Free night delivery lost money and faded.</b> Across all 42,000 assigned users, free delivery reduced total contribution by <b class="neg">₹7.47 per user</b> (p = 0.0204, ₹364.37 vs ₹371.84) and showed <b>no measurable lift in week 8</b> (-0.03%, 95% CI: -7.1% to +7.5%).</li>
+    <li><b>(b) Free night delivery lost money and faded.</b> Across all 42,000 assigned users, free delivery reduced total contribution <b>before store cost and refunds</b> by <b class="neg">₹7.47 per user</b> (p = 0.0204, ₹364.37 vs ₹371.84) and showed <b>no measurable lift in week 8</b> (-0.03%, 95% CI: -7.1% to +7.5%).</li>
     <li><b>(c) Two cities lack order density.</b> Gurugram and Hyderabad average <b>23.4 and 22.6 orders per store-night</b> against <b>46.3 to 48.2 needed</b> to break even (primary), accounting for <b>83.8%</b> of total night losses.</li>
   </ul>
 
@@ -172,7 +172,7 @@ code { background: #F1F5F9; padding: 0.5px 3px; border-radius: 3px; font-size: 7
 
   <h2>Stop Rule, Risks &amp; Open Decisions</h2>
   <ul>
-    <li><b>Stop rule:</b> Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs baseline. This rule <b>uses the primary margin formula unless Finance confirms a different refund cost</b>.</li>
+    <li><b>Stop rule:</b> Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs <b>that city’s 2-week fee-only period</b>. This rule <b>uses the primary margin formula unless Finance confirms a different refund cost</b>.</li>
     <li><b>Thin headroom &amp; untested cuts:</b> Breaking even at 2 stores requires retaining <b>89.2%</b> of expected orders in Gurugram and <b>84.6%</b> in Hyderabad (primary). Cutting stores may lower conversion, slow deliveries, or raise rider cost.</li>
     <li><b>Which stores to keep is still open:</b> Order volumes are almost equal across the 4 night stores in each city (Bengaluru 2,471–2,588, Mumbai 2,169–2,311, Gurugram 1,269–1,340, Hyderabad 1,240–1,298). Picking which 2 stores to keep requires store location and delivery-distance data, which we do not have.</li>
     <li><b>Other limits:</b> Eight weeks is short for long-term habits; both groups shared stores and riders; night orders promise 15 min vs day 10 min (not directly comparable); and the experiment tested the ₹25 fee, not whether night delivery should exist.</li>
@@ -190,8 +190,9 @@ code { background: #F1F5F9; padding: 0.5px 3px; border-radius: 3px; font-size: 7
 <p>Single deterministic DuckDB SQL pipeline (<code>sql/01_clean.sql</code>) reading immutable raw CSVs in <code>data/raw/</code>. Every downstream table, chart, and answer reuses these outputs.</p>
 <table>
   <thead><tr><th class="left">Issue / Step</th><th>Rows Before</th><th>Rows Affected</th><th>Rows After</th><th class="left">Fix &amp; Verification Detail</th></tr></thead>
-  <tbody><tr><td class='left'><b>Raw orders loaded</b></td><td>340,249</td><td>+0</td><td><b>340,249</b></td><td class='left'>Immutable source data/raw/orders.csv.</td></tr><tr><td class='left'><b>Standardize city spellings</b></td><td>340,249</td><td>+102,359</td><td><b>340,249</b></td><td class='left'>13 raw spellings → 4 canonical cities (0 unknown; 0 mismatch vs stores/riders/customers).</td></tr><tr><td class='left'><b>Convert UTC → IST (+5:30)</b></td><td>340,249</td><td>+102,224</td><td><b>340,249</b></td><td class='left'>All legacy_pos ISO Z rows converted. Night/day flips: 17,710 raw / 17,377 deduped all / 17,335 non-test; launch flips: 201 raw / 199 deduped.</td></tr><tr><td class='left'><b>Deduplicate on exact order_id</b></td><td>340,249</td><td>-3,702</td><td><b>336,547</b></td><td class='left'>Removed 3,702 extra rows (3,685 non-test + 17 test; only 1,133 exact byte copies). Preferred app copy (0 post-normalization diffs).</td></tr><tr><td class='left'><b>Remove test orders</b></td><td>336,547</td><td>-900</td><td><b>335,647</b></td><td class='left'>Dropped 900 unique is_test = TRUE rows (917 raw; all C_TEST_QA, GMV = ₹1.00).</td></tr><tr><td class='left'><b>Separate &amp; link -R refunds</b></td><td>335,647</td><td>-10,005</td><td><b>325,642</b></td><td class='left'>Joined 10,005 unique refunds (10,128 raw) onto parent delivered orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23).</td></tr><tr><td class='left'><b>Separate cancelled orders</b></td><td>325,642</td><td>-8,661</td><td><b>316,981</b></td><td class='left'>Saved 8,661 unique cancelled orders (8,793 raw) separately; kept delivered only (143,255 pre-day, 0 pre-night, 144,383 post-day, 29,343 post-night).</td></tr><tr><td class='left'><b>Blank delivered_minutes check</b></td><td>340,249</td><td>+18,921</td><td><b>316,981</b></td><td class='left'>All 18,921 raw blanks belong to non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED). 0 blank DELIVERED rows — none dropped or imputed.</td></tr></tbody>
+  <tbody><tr><td class='left'><b>Raw orders loaded</b></td><td>340,249</td><td>+0</td><td><b>340,249</b></td><td class='left'>Immutable source data/raw/orders.csv.</td></tr><tr><td class='left'><b>Standardize city spellings</b></td><td>340,249</td><td>+102,359</td><td><b>340,249</b></td><td class='left'>13 raw spellings → 4 canonical cities (0 unknown; 0 mismatch vs stores/riders/customers).</td></tr><tr><td class='left'><b>Convert UTC → IST (+5:30)</b></td><td>340,249</td><td>+102,224</td><td><b>340,249</b></td><td class='left'>All legacy_pos ISO Z rows converted. Night/day flips: 17,710 raw / 17,377 deduped all / 17,335 non-test; launch flips: 201 raw / 199 deduped.</td></tr><tr><td class='left'><b>Deduplicate on exact order_id</b></td><td>340,249</td><td>-3,702</td><td><b>336,547</b></td><td class='left'>Removed 3,702 extra rows (3,685 non-test + 17 test; only 1,133 exact byte copies). Preferred app copy (0 post-normalization diffs).</td></tr><tr><td class='left'><b>Remove test orders</b></td><td>336,547</td><td>-900</td><td><b>335,647</b></td><td class='left'>Dropped 900 unique is_test = TRUE rows (917 raw; all C_TEST_QA, GMV = ₹1.00).</td></tr><tr><td class='left'><b>Separate &amp; link -R refunds</b></td><td>335,647</td><td>-10,005</td><td><b>325,642</b></td><td class='left'>Joined 10,005 unique refunds (10,128 raw) onto parent delivered orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23).</td></tr><tr><td class='left'><b>Separate cancelled orders</b></td><td>325,642</td><td>-8,661</td><td><b>316,981</b></td><td class='left'>Saved 8,661 unique cancelled orders (8,793 raw) separately; kept delivered only (143,255 pre-day, 0 pre-night, 144,383 post-day, 29,343 post-night).</td></tr></tbody>
 </table>
+<p style="font-size:7.9pt;color:#334155;"><b>Blank delivered_minutes check: all 18,921 raw blank values are on non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED), with 0 blank DELIVERED rows — none dropped or imputed.</b></p>
 <p><b>Store-night spine:</b> 16 night-enabled stores × 56 operating nights (<code>2026-09-28</code> to <code>2026-11-22</code>) = <b>896 store-nights</b> (0 zero-order; min 10 orders/store-night). Excluding <code>2026-11-23</code> (36 late refund logs only) avoided 16 phantom zero-order store-nights (+₹36,800 fake cost).</p>
 
 <h2>3. Unit Economics &amp; Break-Even Analysis (M2)</h2>
@@ -320,46 +321,7 @@ LEFT JOIN clean_store_nights sn
     ROUND(cm_after_store_ref100, 2) AS cm_after_store_ref100
 FROM m2_by_city_hour_band
 WHERE hour_band = &#x27;night&#x27;
-ORDER BY cm_after_store_primary ASC</pre><div style='font-size:6.6pt;color:#475569;margin-top:3px;'><b>Underlying margin calculation SQL (<code>sql/02_unit_economics.sql</code>):</b></div><pre class='sql'>CREATE OR REPLACE TABLE fact_order_economics AS
-SELECT
-    o.*,
-    CASE
-        WHEN o.order_hour BETWEEN 0 AND 3 THEN &#x27;00-03 Night&#x27;
-        WHEN o.order_hour BETWEEN 4 AND 5 THEN &#x27;04-05 Early&#x27;
-        WHEN o.order_hour BETWEEN 6 AND 11 THEN &#x27;06-11 Morning&#x27;
-        WHEN o.order_hour BETWEEN 12 AND 17 THEN &#x27;12-17 Afternoon&#x27;
-        WHEN o.order_hour BETWEEN 18 AND 21 THEN &#x27;18-21 Evening&#x27;
-        ELSE &#x27;22-23 Late Eve&#x27;
-    END AS time_band,
-    rc.rider_cost_per_order AS rider_cost,
-    7.0 AS packaging_cost,
-    0.22 * (o.gmv - o.discount) AS gross_margin_goods,
-    0.22 * (o.gmv - o.discount) + o.delivery_fee AS net_revenue,
-    CASE
-        WHEN o.is_since_launch AND o.is_night AND sn.delivered_night_orders &gt; 0
-            THEN 2300.0 / sn.delivered_night_orders
-        ELSE 0.0
-    END AS allocated_night_store_cost,
-    -- Variable contribution margin BEFORE night store cost
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0 AS cm_before_store_primary,
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0 - 0.22 * o.refund_gmv AS cm_before_store_ref22,
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0 - 1.00 * o.refund_gmv AS cm_before_store_ref100,
-    -- Full contribution margin AFTER night store cost
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0
-        - CASE WHEN o.is_since_launch AND o.is_night AND sn.delivered_night_orders &gt; 0
-               THEN 2300.0 / sn.delivered_night_orders ELSE 0.0 END AS cm_after_store_primary,
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0 - 0.22 * o.refund_gmv
-        - CASE WHEN o.is_since_launch AND o.is_night AND sn.delivered_night_orders &gt; 0
-               THEN 2300.0 / sn.delivered_night_orders ELSE 0.0 END AS cm_after_store_ref22,
-    (0.22 * (o.gmv - o.discount) + o.delivery_fee) - rc.rider_cost_per_order - 7.0 - 1.00 * o.refund_gmv
-        - CASE WHEN o.is_since_launch AND o.is_night AND sn.delivered_night_orders &gt; 0
-               THEN 2300.0 / sn.delivered_night_orders ELSE 0.0 END AS cm_after_store_ref100
-FROM clean_orders o
-JOIN dim_rider_cost rc
-    ON o.order_hour = rc.hour
-LEFT JOIN clean_store_nights sn
-    ON o.store_id = sn.store_id
-   AND o.order_date_ist = sn.night_date_ist;</pre></div><div class='q-block'><div class='q-head'>Q8: Night repeat rate: of customers with &gt;=1 delivered night order since launch, what % placed &gt;=2?</div><table><thead><tr><th class='left'>Night Customers</th><th class='left'>Repeat Night Customers</th><th class='left'>Night Repeat Rate Pct</th></tr></thead><tbody><tr><td class='left'>8,968</td><td class='left'>7,687</td><td class='left'>85.72</td></tr></tbody></table><pre class='sql'>WITH per_cust AS (
+ORDER BY cm_after_store_primary ASC</pre><div style='font-size:6.7pt;color:#475569;margin-top:3px;'><i>See Q6 above for the underlying margin calculation SQL (<code>sql/02_unit_economics.sql</code>).</i></div></div><div class='q-block'><div class='q-head'>Q8: Night repeat rate: of customers with &gt;=1 delivered night order since launch, what % placed &gt;=2?</div><table><thead><tr><th class='left'>Night Customers</th><th class='left'>Repeat Night Customers</th><th class='left'>Night Repeat Rate Pct</th></tr></thead><tbody><tr><td class='left'>8,968</td><td class='left'>7,687</td><td class='left'>85.72</td></tr></tbody></table><pre class='sql'>WITH per_cust AS (
     SELECT
         customer_id,
         COUNT(*) AS night_orders
@@ -494,7 +456,7 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
     </tr>
     <tr>
       <td class="left"><b>Strategy Draft (M6)</b></td>
-      <td class="left"><b>Antigravity</b> drafted the first store-cut recommendation; <b>Claude</b> caught 3 flaws; author chose the final phased plan.</td>
+      <td class="left"><b>Antigravity</b> drafted the first store-cut recommendation; <b>Claude</b> caught 3 flaws; author chose the plan from options both AIs proposed.</td>
       <td class="left"><b>Errors caught:</b> Earlier draft (1) included an unrequested Mumbai 4→3 cut in a +₹2.76L total (actual 4/4/2/2 projection = <b>+₹1.47L</b>); (2) implied variable margin turned positive only after restoring ₹25 (it is already positive today); and (3) skipped a 2-week fee-only baseline before cutting stores.</td>
     </tr>
     <tr>

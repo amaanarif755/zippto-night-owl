@@ -457,7 +457,7 @@ def build_memo_markdown_and_html(f: dict, standalone: bool = False) -> tuple[str
         "",
         "## Evidence (Observed Data — No Projections)",
         f"- **(a) Fixed store cost turns positive orders negative.** Each night order covers its rider ({fmt_inr(n_rider)}) and packaging ({fmt_inr(n_pack)}), leaving **{fmt_inr(n_cm_pre, plus=True)}** before store cost — positive in all 4 cities today — but that does not pay the **{fmt_inr(n_store)}** fixed store cost per order (`₹2,300` per store-night), leaving **{fmt_inr(n_cm_post)}** per order.",
-        f"- **(b) Free night delivery lost money and faded.** Across all 42,000 assigned users, free delivery reduced total contribution by **{fmt_inr(abs(cm_diff))} per user** (`p = {fmt_p(cm_p)}`, `₹{itt.loc['total_cm_primary','treat_mean']:.2f}` vs `₹{itt.loc['total_cm_primary','control_mean']:.2f}`) and showed **no measurable lift in week 8** (`{wk8_lift:+.2f}%`, 95% CI: `{wk8_lo:+.1f}%` to `{wk8_hi:+.1f}%`).",
+        f"- **(b) Free night delivery lost money and faded.** Across all 42,000 assigned users, free delivery reduced total contribution **before store cost and refunds** by **{fmt_inr(abs(cm_diff))} per user** (`p = {fmt_p(cm_p)}`, `₹{itt.loc['total_cm_primary','treat_mean']:.2f}` vs `₹{itt.loc['total_cm_primary','control_mean']:.2f}`) and showed **no measurable lift in week 8** (`{wk8_lift:+.2f}%`, 95% CI: `{wk8_lo:+.1f}%` to `{wk8_hi:+.1f}%`).",
         f"- **(c) Two cities lack order density.** Gurugram and Hyderabad get about **{gur_ord:.0f} and {hyd_ord:.0f} orders per store-night** (`{gur_ord:.1f}` and `{hyd_ord:.1f}`) against **{hyd_be:.0f} to {gur_be:.0f} needed** to break even (`{hyd_be:.1f}` and `{gur_be:.1f}`), driving **{gur_hy_share:.1f}%** of total night losses.",
         "",
         f"> **Does night delivery \"build a habit\"?** Night repeat rate was **{rep_treat:.1f}%** with free delivery vs **{rep_ctrl:.1f}%** without, but day orders did not clearly rise (`{day_treat:.2f}` vs `{day_ctrl:.2f}`, `p = {fmt_p(day_p)}`) and the night-order lift was not measurable by week 8.",
@@ -473,7 +473,7 @@ def build_memo_markdown_and_html(f: dict, standalone: bool = False) -> tuple[str
         f"*Assumptions (PROJECTION):* Fee-restored demand and margin are scaled from each city's `control` group (`₹25` fee), rider cost stays `₹58`/order, and 2-store consolidation retains expected orders (untested). Under **22% refund loss**, the plan projects **{fmt_lakh(tot_plan_r22)}**; over the first 8 weeks of transition (2 wks fee-only `{fmt_lakh(tot_fb4/4.0)}` + 6 wks trial `{fmt_lakh(tot_plan_p*6.0/8.0)}`), total projection is **`{fmt_lakh(trans_8w)}`** (primary). Under **full refund write-off**, the plan still loses **`{fmt_lakh(tot_plan_r100)}`** — far better than today's **`{fmt_lakh(tot_today_r100)}`**, but **not profitable in the worst case**.",
         "",
         "## Stop Rule, Thin Headroom & Open Decisions",
-        f"- **Stop rule:** Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs baseline. This rule **uses the primary margin formula unless Finance confirms a different refund cost**.",
+        f"- **Stop rule:** Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs **that city's 2-week fee-only period**. This rule **uses the primary margin formula unless Finance confirms a different refund cost**.",
         f"- **Thin headroom:** Projected break-even at 2 stores needs **{gur_ret:.1f}%** order retention in Gurugram and **{hyd_ret:.1f}%** in Hyderabad (primary). Store consolidation is untested; longer delivery radii could reduce orders, slow deliveries, or raise rider payouts.",
         f"- **Which stores to keep is still open:** Night order volumes are almost equal across the 4 stores in every city (Bengaluru `{blr_min:,}–{blr_max:,}`, Mumbai `{mum_min:,}–{mum_max:,}`, Gurugram `{gur_min:,}–{gur_max:,}`, Hyderabad `{hyd_min:,}–{hyd_max:,}`). Choosing which 2 stores to keep requires store location and delivery-distance data, which we do not have.",
         "- **Scope & SLA caveats:** Eight weeks is short for long-term habits; both groups shared stores and riders; night orders promise 15 min vs day 10 min (not directly comparable); and this test measured the ₹25 fee, not whether night delivery should exist.",
@@ -492,7 +492,7 @@ def build_memo_markdown_and_html(f: dict, standalone: bool = False) -> tuple[str
   <h2>Evidence (Observed Data — No Projections)</h2>
   <ul>
     <li><b>(a) Fixed store cost turns positive orders negative.</b> Each night order covers its rider ({fmt_inr(n_rider)}) and packaging ({fmt_inr(n_pack)}), leaving <b class="pos">{fmt_inr(n_cm_pre, plus=True)}</b> before store cost — positive in all 4 cities even without restoring the ₹25 fee — but that does not pay the <b>{fmt_inr(n_store)}</b> store cost per order (₹2,300/store-night), leaving <b class="neg">{fmt_inr(n_cm_post)}</b> per order.</li>
-    <li><b>(b) Free night delivery lost money and faded.</b> Across all 42,000 assigned users, free delivery reduced total contribution by <b class="neg">{fmt_inr(abs(cm_diff))} per user</b> (p = {fmt_p(cm_p)}, ₹{itt.loc['total_cm_primary','treat_mean']:.2f} vs ₹{itt.loc['total_cm_primary','control_mean']:.2f}) and showed <b>no measurable lift in week 8</b> ({wk8_lift:+.2f}%, 95% CI: {wk8_lo:+.1f}% to {wk8_hi:+.1f}%).</li>
+    <li><b>(b) Free night delivery lost money and faded.</b> Across all 42,000 assigned users, free delivery reduced total contribution <b>before store cost and refunds</b> by <b class="neg">{fmt_inr(abs(cm_diff))} per user</b> (p = {fmt_p(cm_p)}, ₹{itt.loc['total_cm_primary','treat_mean']:.2f} vs ₹{itt.loc['total_cm_primary','control_mean']:.2f}) and showed <b>no measurable lift in week 8</b> ({wk8_lift:+.2f}%, 95% CI: {wk8_lo:+.1f}% to {wk8_hi:+.1f}%).</li>
     <li><b>(c) Two cities lack order density.</b> Gurugram and Hyderabad average <b>{gur_ord:.1f} and {hyd_ord:.1f} orders per store-night</b> against <b>{hyd_be:.1f} to {gur_be:.1f} needed</b> to break even (primary), accounting for <b>{gur_hy_share:.1f}%</b> of total night losses.</li>
   </ul>
 
@@ -530,7 +530,7 @@ def build_memo_markdown_and_html(f: dict, standalone: bool = False) -> tuple[str
 
   <h2>Stop Rule, Risks &amp; Open Decisions</h2>
   <ul>
-    <li><b>Stop rule:</b> Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs baseline. This rule <b>uses the primary margin formula unless Finance confirms a different refund cost</b>.</li>
+    <li><b>Stop rule:</b> Close night delivery in Gurugram or Hyderabad if over the 6-week trial its night margin after store cost is negative, OR if 15-minute on-time % drops more than 10 percentage points vs <b>that city’s 2-week fee-only period</b>. This rule <b>uses the primary margin formula unless Finance confirms a different refund cost</b>.</li>
     <li><b>Thin headroom &amp; untested cuts:</b> Breaking even at 2 stores requires retaining <b>{gur_ret:.1f}%</b> of expected orders in Gurugram and <b>{hyd_ret:.1f}%</b> in Hyderabad (primary). Cutting stores may lower conversion, slow deliveries, or raise rider cost.</li>
     <li><b>Which stores to keep is still open:</b> Order volumes are almost equal across the 4 night stores in each city (Bengaluru {blr_min:,}–{blr_max:,}, Mumbai {mum_min:,}–{mum_max:,}, Gurugram {gur_min:,}–{gur_max:,}, Hyderabad {hyd_min:,}–{hyd_max:,}). Picking which 2 stores to keep requires store location and delivery-distance data, which we do not have.</li>
     <li><b>Other limits:</b> Eight weeks is short for long-term habits; both groups shared stores and riders; night orders promise 15 min vs day 10 min (not directly comparable); and the experiment tested the ₹25 fee, not whether night delivery should exist.</li>
@@ -646,9 +646,12 @@ def build_all() -> None:
          f"Joined {dq['refund_unique']:,} unique refunds ({dq['refund_raw']:,} raw) onto parent delivered orders; attributed to parent timestamp (prevented {dq['refunds_cross_band']:,} night/day and {dq['refunds_cross_launch']:,} launch misattributions; {dq['refunds_nov23']} logged on 2026-11-23)."),
         ("Separate cancelled orders", dq["no_test_rows"] - dq["refund_unique"], -dq["cancelled_unique"], dq["delivered_total"],
          f"Saved {dq['cancelled_unique']:,} unique cancelled orders ({dq['cancelled_raw']:,} raw) separately; kept delivered only ({dq['pre_day']:,} pre-day, {dq['pre_night']:,} pre-night, {dq['post_day']:,} post-day, {dq['post_night']:,} post-night)."),
-        ("Blank delivered_minutes check", dq["raw_rows"], dq["blank_dm_raw"], dq["delivered_total"],
-         f"All {dq['blank_dm_raw']:,} raw blanks belong to non-delivered rows ({dq['blank_dm_cancelled']:,} CANCELLED + {dq['blank_dm_refunded']:,} REFUNDED). {dq['blank_dm_delivered']} blank DELIVERED rows — none dropped or imputed."),
     ]
+    blank_dm_sentence = (
+        f"Blank delivered_minutes check: all {dq['blank_dm_raw']:,} raw blank values are on non-delivered rows "
+        f"({dq['blank_dm_cancelled']:,} CANCELLED + {dq['blank_dm_refunded']:,} REFUNDED), with "
+        f"{dq['blank_dm_delivered']} blank DELIVERED rows — none dropped or imputed."
+    )
     m1_html = "".join(
         f"<tr><td class='left'><b>{esc(a)}</b></td><td>{b:,}</td><td>{c:+,}</td><td><b>{d:,}</b></td><td class='left'>{esc(e).replace('`','')}</td></tr>"
         for a, b, c, d, e in m1_rows_data
@@ -700,10 +703,14 @@ def build_all() -> None:
     q_blocks = []
     for item in f["m3"]:
         extra_sql = ""
-        if item["id"] in ("Q6", "Q7"):
+        if item["id"] == "Q6":
             extra_sql = (
                 f"<div style='font-size:6.6pt;color:#475569;margin-top:3px;'><b>Underlying margin calculation SQL (<code>sql/02_unit_economics.sql</code>):</b></div>"
                 f"<pre class='sql'>{esc(f['margin_sql'])}</pre>"
+            )
+        elif item["id"] == "Q7":
+            extra_sql = (
+                "<div style='font-size:6.7pt;color:#475569;margin-top:3px;'><i>See Q6 above for the underlying margin calculation SQL (<code>sql/02_unit_economics.sql</code>).</i></div>"
             )
         q_blocks.append(
             f"<div class='q-block'>"
@@ -773,6 +780,7 @@ def build_all() -> None:
   <thead><tr><th class="left">Issue / Step</th><th>Rows Before</th><th>Rows Affected</th><th>Rows After</th><th class="left">Fix &amp; Verification Detail</th></tr></thead>
   <tbody>{m1_html}</tbody>
 </table>
+<p style="font-size:7.9pt;color:#334155;"><b>{esc(blank_dm_sentence)}</b></p>
 <p><b>Store-night spine:</b> 16 night-enabled stores × 56 operating nights (<code>2026-09-28</code> to <code>2026-11-22</code>) = <b>{dq['store_nights']} store-nights</b> ({dq['store_nights_zero']} zero-order; min 10 orders/store-night). Excluding <code>2026-11-23</code> ({dq['refunds_nov23']} late refund logs only) avoided 16 phantom zero-order store-nights (+₹36,800 fake cost).</p>
 
 <h2>3. Unit Economics &amp; Break-Even Analysis (M2)</h2>
@@ -879,7 +887,7 @@ def build_all() -> None:
     </tr>
     <tr>
       <td class="left"><b>Strategy Draft (M6)</b></td>
-      <td class="left"><b>Antigravity</b> drafted the first store-cut recommendation; <b>Claude</b> caught 3 flaws; author chose the final phased plan.</td>
+      <td class="left"><b>Antigravity</b> drafted the first store-cut recommendation; <b>Claude</b> caught 3 flaws; author chose the plan from options both AIs proposed.</td>
       <td class="left"><b>Errors caught:</b> Earlier draft (1) included an unrequested Mumbai 4→3 cut in a +₹2.76L total (actual 4/4/2/2 projection = <b>+₹1.47L</b>); (2) implied variable margin turned positive only after restoring ₹25 (it is already positive today); and (3) skipped a 2-week fee-only baseline before cutting stores.</td>
     </tr>
     <tr>
@@ -928,6 +936,8 @@ def build_all() -> None:
         "| Issue / Step | Rows Before | Rows Affected | Rows After | Fix & Verification Detail |",
         "|---|---:|---:|---:|---|",
         *[f"| {a} | {b:,} | {c:+,} | {d:,} | {e} |" for a, b, c, d, e in m1_rows_data],
+        "",
+        f"*{blank_dm_sentence}*",
         "",
         "## 3. Unit Economics (M2)",
         f"**Are night orders margin-positive?** No, not after fixed store costs ({fmt_inr(hb.loc['night','cm_after_store_primary'])}/order primary, though {fmt_inr(hb.loc['night','cm_before_store_primary'], plus=True)}/order before store cost). Day orders earn {fmt_inr(hb.loc['day','cm_after_store_primary'], plus=True)}/order.",

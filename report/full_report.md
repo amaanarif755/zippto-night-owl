@@ -14,7 +14,8 @@
 | Remove test orders | 336,547 | -900 | 335,647 | Dropped 900 unique `is_test = TRUE` rows (917 raw; all `C_TEST_QA`, GMV = ₹1.00). |
 | Separate & link -R refunds | 335,647 | -10,005 | 325,642 | Joined 10,005 unique refunds (10,128 raw) onto parent delivered orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23). |
 | Separate cancelled orders | 325,642 | -8,661 | 316,981 | Saved 8,661 unique cancelled orders (8,793 raw) separately; kept delivered only (143,255 pre-day, 0 pre-night, 144,383 post-day, 29,343 post-night). |
-| Blank delivered_minutes check | 340,249 | +18,921 | 316,981 | All 18,921 raw blanks belong to non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED). 0 blank DELIVERED rows — none dropped or imputed. |
+
+*Blank delivered_minutes check: all 18,921 raw blank values are on non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED), with 0 blank DELIVERED rows — none dropped or imputed.*
 
 ## 3. Unit Economics (M2)
 **Are night orders margin-positive?** No, not after fixed store costs (−₹21.52/order primary, though +₹48.71/order before store cost). Day orders earn +₹97.17/order.
