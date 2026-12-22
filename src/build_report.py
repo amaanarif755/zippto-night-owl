@@ -723,7 +723,7 @@ def build_all() -> None:
         if v == 0:
             return "0.00"
         if 0 < abs(v) < 0.0001:
-            return f"{v:+.1e}" if signed else f"{v:.1e}"
+            return f"{v:+.5f}" if signed else f"{v:.5f}"
         return f"{v:+.4f}" if signed else f"{v:.4f}"
 
     itt_html = "".join(

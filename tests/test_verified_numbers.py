@@ -174,7 +174,10 @@ def test_phase1_memo_and_report_rules():
 
     # Report checks
     assert "3702.0" not in full_html
-    assert "0.0000" not in full_html, "Write '<0.0001', never '0.0000'"
+    assert "-2.4e-05" not in full_html, "Show -0.00002, not scientific notation"
+    assert "-0.00002" in full_html
+    assert not re.search(r"<td>0\.0000</td>\s*</tr>", full_html), "Write '<0.0001' for p-values"
+    assert not re.search(r"<td>0\.0000</td>\s*<td>(?:0\.\d+|<0\.0001)</td>", full_html), "Write '<0.0001' for p-values"
     assert "<0.0001" in full_html or "&lt;0.0001" in full_html
     assert "author handles live incognito check" not in full_html.lower()
     assert "Claude" in full_html
