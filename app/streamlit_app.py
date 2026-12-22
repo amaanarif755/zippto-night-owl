@@ -107,10 +107,11 @@ st.markdown(
         .kpi-grid { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 600px) {
-        .block-container { padding-left: 0.65rem; padding-right: 0.65rem; padding-top: 0.8rem; }
+        .block-container { padding-left: 0.7rem; padding-right: 0.7rem; padding-top: 3.1rem; }
         .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 0.45rem; }
         .answer-banner .headline { font-size: 1.05rem; }
         .kpi-value { font-size: 1.08rem; }
+        h2 { font-size: 1.25rem !important; line-height: 1.25 !important; }
     }
     </style>
     """,
@@ -156,16 +157,16 @@ def kpi_html(label: str, value: str, sub: str, cls: str = "") -> str:
     )
 
 
-def chart_layout(fig: go.Figure, title: str, y_title: str, height: int = 330) -> go.Figure:
+def chart_layout(fig: go.Figure, y_title: str, height: int = 320, has_legend: bool = True) -> go.Figure:
+    top_m = 36 if has_legend else 14
     fig.update_layout(
-        title=dict(text=title, font=dict(size=13, color=C_DARK), x=0.0, xanchor="left"),
         height=height,
-        margin=dict(l=12, r=12, t=44, b=34),
+        margin=dict(l=8, r=10, t=top_m, b=34),
         yaxis_title=y_title,
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
         font=dict(color=C_DARK, size=11),
-        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0.0, font=dict(size=10)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0, font=dict(size=10)),
         hovermode="closest",
     )
     fig.update_yaxes(gridcolor=C_GRID, zeroline=False)
@@ -173,7 +174,13 @@ def chart_layout(fig: go.Figure, title: str, y_title: str, height: int = 330) ->
     return fig
 
 
-def make_waterfall_fig(df: pd.DataFrame, band: str, scenario: str, title: str, height: int = 330) -> go.Figure:
+def show_chart(title: str, fig: go.Figure) -> None:
+    """Render wrapped finding-based title above Plotly chart so mobile 390px never clips."""
+    st.markdown(f"<div style='font-size:0.86rem;font-weight:700;color:{C_DARK};margin:0.2rem 0 0.05rem 0;line-height:1.25;'>{title}</div>", unsafe_allow_html=True)
+    st.plotly_chart(fig, width="stretch")
+
+
+def make_waterfall_fig(df: pd.DataFrame, band: str, scenario: str, height: int = 325) -> go.Figure:
     sub = df[df["hour_band"] == band]
     gm_goods = float(sub["gross_margin_goods"].mean())
     fee = float(sub["delivery_fee"].mean())
@@ -210,61 +217,57 @@ def make_waterfall_fig(df: pd.DataFrame, band: str, scenario: str, title: str, h
         )
     )
     fig.add_hline(y=0, line_color=C_DARK, line_width=1)
-    chart_layout(fig, title, "₹ per order", height=height)
+    chart_layout(fig, "₹ per order", height=height, has_legend=False)
     fig.update_yaxes(range=[min(-45, min(vals) - 25), max(165, gm_goods + fee + 35)])
     return fig
 
 
-def make_store_breakeven_fig(sn_df: pd.DataFrame, m2_city_hb: pd.DataFrame, scenario: str, height: int = 370) -> go.Figure:
+def make_store_breakeven_fig(sn_df: pd.DataFrame, m2_city_hb: pd.DataFrame, scenario: str, height: int = 410) -> go.Figure:
     be_df = store_night_breakeven_df(sn_df, m2_city_hb, scenario=scenario)
+    be_df["label"] = be_df["store_id"] + " (" + be_df["city"].str[:3] + ")"
     fig = go.Figure()
-    for status, color, sym in [("Below BE", C_LOSS, "circle"), ("Above BE", C_GAIN, "diamond")]:
+    for status, color in [("Below BE", C_LOSS), ("Above BE", C_GAIN)]:
         sub = be_df[be_df["status"] == status]
         if not sub.empty:
             fig.add_trace(
                 go.Bar(
                     x=sub["actual_ord_per_sn"],
-                    y=sub["store_id"] + " (" + sub["city"].str[:3] + ")",
+                    y=sub["label"],
                     orientation="h",
                     name=status,
                     marker_color=color,
-                    text=[f"{v:.1f}  (BE {b:.1f})" for v, b in zip(sub["actual_ord_per_sn"], sub["breakeven_ord_per_sn"])],
-                    textposition="outside",
-                    textfont=dict(size=9.5),
+                    text=[f"{v:.1f}" for v in sub["actual_ord_per_sn"]],
+                    textposition="inside",
+                    insidetextanchor="end",
+                    textfont=dict(size=9.5, color="#FFFFFF"),
                     hovertemplate="<b>%{y}</b><br>Actual: %{x:.1f} ord/store-night<extra>" + status + "</extra>",
                 )
             )
-    # Show city average break-even reference line (vertical dashed)
-    avg_be = float(be_df["breakeven_ord_per_sn"].mean())
-    fig.add_vline(
-        x=avg_be,
-        line_dash="dash",
-        line_color=C_NEUTRAL,
-        line_width=1.6,
-        annotation_text=f"Avg BE: {avg_be:.1f}",
-        annotation_position="top right",
-        annotation_font=dict(size=10, color=C_NEUTRAL),
+    # Diamond marker showing each store's exact city break-even target
+    fig.add_trace(
+        go.Scatter(
+            x=be_df["breakeven_ord_per_sn"],
+            y=be_df["label"],
+            mode="markers",
+            name="City break-even",
+            marker=dict(symbol="diamond", size=9, color=C_DARK, line=dict(color="#FFFFFF", width=1)),
+            hovertemplate="<b>%{y}</b><br>City break-even: %{x:.1f} ord/store-night<extra></extra>",
+        )
     )
-    be_max = max(float(be_df["actual_ord_per_sn"].max()), float(be_df["breakeven_ord_per_sn"].max())) + 18
-    chart_layout(
-        fig,
-        "Gurugram and Hyderabad stores are half as busy as they need to be",
-        "Store (City)",
-        height=height,
-    )
+    be_max = max(float(be_df["actual_ord_per_sn"].max()), float(be_df["breakeven_ord_per_sn"].max())) + 10
+    chart_layout(fig, "Store (City)", height=height, has_legend=True)
     fig.update_layout(xaxis_title="Delivered orders per store-night", barmode="overlay")
     fig.update_xaxes(range=[0, be_max], gridcolor=C_GRID)
-    fig.update_yaxes(categoryorder="total ascending", showgrid=False)
+    fig.update_yaxes(categoryorder="array", categoryarray=be_df["label"].tolist(), showgrid=False)
     return fig
 
 
-def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 330) -> go.Figure:
+def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 325) -> go.Figure:
     x = wk["post_week_num"].tolist()
     y = wk["lift_pct"].tolist()
     lo = wk["lift_ci_low"].tolist()
     hi = wk["lift_ci_high"].tolist()
     fig = go.Figure()
-    # Shaded 95% confidence band
     fig.add_trace(
         go.Scatter(
             x=x + x[::-1],
@@ -276,6 +279,7 @@ def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 330) -> go.Figure:
             hoverinfo="skip",
         )
     )
+    labels_txt = [f"{v:+.2f}%" if abs(v) < 0.1 else f"{v:+.1f}%" for v in y]
     fig.add_trace(
         go.Scatter(
             x=x,
@@ -284,9 +288,9 @@ def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 330) -> go.Figure:
             name="Free-delivery lift %",
             line=dict(color=C_NIGHT, width=2.6),
             marker=dict(size=8, color=C_NIGHT, symbol="circle"),
-            text=[f"{v:+.1f}%" for v in y],
+            text=labels_txt,
             textposition="top center",
-            textfont=dict(size=9.5, color=C_DARK),
+            textfont=dict(size=9.2, color=C_DARK),
             customdata=wk[["dates", "lift_ci_low", "lift_ci_high", "p_value"]],
             hovertemplate=(
                 "<b>Week %{x} (%{customdata[0]})</b><br>"
@@ -302,15 +306,10 @@ def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 330) -> go.Figure:
     fig.add_annotation(
         x=8, y=y[-1],
         text="W8: no measurable lift<br>(−0.03%, CI: −7.1% to +7.5%)",
-        showarrow=True, arrowhead=2, ax=-55, ay=36,
-        font=dict(size=9.5, color=C_LOSS), bgcolor="#FEF2F2", bordercolor=C_LOSS,
+        showarrow=True, arrowhead=2, ax=-60, ay=36,
+        font=dict(size=9.2, color=C_LOSS), bgcolor="#FEF2F2", bordercolor=C_LOSS,
     )
-    chart_layout(
-        fig,
-        "Free-delivery lift faded from +36.6% (W1) to no measurable lift in W8",
-        "Night orders lift vs control (%)",
-        height=height,
-    )
+    chart_layout(fig, "Night orders lift vs control (%)", height=height, has_legend=True)
     fig.update_xaxes(title="Post-launch week (W1 = 28 Sep, W8 = 16–22 Nov 2026)", dtick=1)
     fig.update_yaxes(range=[-18, 56])
     return fig
@@ -323,20 +322,15 @@ def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure
         go.Bar(
             x=hr["order_hour"], y=hr["orders"], marker_color=bar_colors,
             text=[f"{int(v):,}" if v > 0 else "" for v in hr["orders"]],
-            textposition="outside", textfont=dict(size=8.5),
+            textposition="outside", textfont=dict(size=8.2),
             name="Delivered orders",
             customdata=["Night (00–03)" if h < 4 else "Day (04–23)" for h in hr["order_hour"]],
             hovertemplate="<b>Hour %{x}:00 IST (%{customdata})</b><br>Orders: %{y:,}<extra></extra>",
         )
     )
-    chart_layout(
-        fig_ord,
-        "Orders by hour (IST): night is 17% of volume, peak hits 7–9 PM",
-        "Delivered orders",
-        height=240,
-    )
+    chart_layout(fig_ord, "Delivered orders", height=225, has_legend=False)
     fig_ord.update_xaxes(dtick=1, range=[-0.6, 23.6], showticklabels=False)
-    fig_ord.update_yaxes(range=[0, float(hr["orders"].max()) * 1.22])
+    fig_ord.update_yaxes(range=[0, float(hr["orders"].max()) * 1.24])
 
     cm_colors = [C_LOSS if v < 0 else C_GAIN for v in hr["cm_post_store"]]
     cm_symbols = ["x" if v < 0 else "circle" for v in hr["cm_post_store"]]
@@ -347,18 +341,13 @@ def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure
             marker=dict(size=8, color=cm_colors, symbol=cm_symbols),
             text=[f"{'−' if v < 0 else '+'}₹{abs(v):.0f}" for v in hr["cm_post_store"]],
             textposition=["bottom center" if v < 0 else "top center" for v in hr["cm_post_store"]],
-            textfont=dict(size=8.2),
+            textfont=dict(size=8.0),
             name="Margin / order (₹)",
             hovertemplate="<b>Hour %{x}:00 IST</b><br>Margin/order: ₹%{y:.2f}<extra></extra>",
         )
     )
     fig_cm.add_hline(y=0, line_dash="dash", line_color=C_LOSS, line_width=1.4)
-    chart_layout(
-        fig_cm,
-        "Every night hour (0–3 IST) loses money; every day hour earns ₹90+",
-        "Margin / order (₹)",
-        height=250,
-    )
+    chart_layout(fig_cm, "Margin / order (₹)", height=235, has_legend=False)
     fig_cm.update_xaxes(title="Hour of day (IST)", dtick=1, range=[-0.6, 23.6])
     lo_y = min(-35.0, float(hr["cm_post_store"].min()) - 25.0)
     hi_y = max(120.0, float(hr["cm_post_store"].max()) + 28.0)
@@ -366,7 +355,7 @@ def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure
     return fig_ord, fig_cm
 
 
-def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 310) -> go.Figure:
+def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 300) -> go.Figure:
     mat = weekday_hour_matrix(df)
     fig = go.Figure(
         go.Heatmap(
@@ -378,12 +367,7 @@ def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 310) -> go.Figure:
             hovertemplate="<b>%{y}, %{x}:00 IST</b><br>Orders: %{z:,}<extra></extra>",
         )
     )
-    chart_layout(
-        fig,
-        "Demand peaks 7–9 PM every weekday and fades after 1 AM",
-        "Weekday (IST)",
-        height=height,
-    )
+    chart_layout(fig, "Weekday (IST)", height=height, has_legend=False)
     fig.update_xaxes(title="Hour of day (IST)", side="bottom", dtick=1)
     fig.update_yaxes(autorange="reversed", showgrid=False)
     return fig
@@ -500,7 +484,7 @@ with tab_decision:
     with head_r:
         if refs["memo_pdf_bytes"] is not None:
             st.download_button(
-                label="Download 1-Page CFO Memo (PDF)",
+                label="Download CFO Memo (PDF)",
                 data=refs["memo_pdf_bytes"],
                 file_name="zippto_cfo_memo.pdf",
                 mime="application/pdf",
@@ -512,23 +496,19 @@ with tab_decision:
     # Three evidence charts
     c_e1, c_e2 = st.columns(2)
     with c_e1:
-        st.plotly_chart(
-            make_waterfall_fig(
-                post_all, "night", "primary",
-                "Night orders cover rider & pack (+₹48.71) but not store cost (₹70.23)",
-                height=345,
-            ),
-            width="stretch",
+        show_chart(
+            "Night orders cover rider & pack (+₹48.71) but not store cost (₹70.23)",
+            make_waterfall_fig(post_all, "night", "primary", height=325),
         )
     with c_e2:
-        st.plotly_chart(
-            make_weekly_lift_fig(wk_df, height=345),
-            width="stretch",
+        show_chart(
+            "Free-delivery lift faded from +36.6% (W1) to no measurable lift in W8",
+            make_weekly_lift_fig(wk_df, height=325),
         )
 
-    st.plotly_chart(
-        make_store_breakeven_fig(store_nights_all, refs["m2_city_hb"], scenario="primary", height=390),
-        width="stretch",
+    show_chart(
+        "Gurugram and Hyderabad stores are half as busy as they need to be",
+        make_store_breakeven_fig(store_nights_all, refs["m2_city_hb"], scenario="primary", height=420),
     )
 
     p_l, p_r = st.columns(2)
@@ -592,29 +572,20 @@ with tab_explore:
         if len(present_bands) == 2:
             w1, w2 = st.columns(2)
             with w1:
-                st.plotly_chart(
-                    make_waterfall_fig(filtered, "night", scenario, "Night margin bridge (filtered slice)", height=315),
-                    width="stretch",
-                )
+                show_chart("Night margin bridge (filtered slice)", make_waterfall_fig(filtered, "night", scenario, height=305))
             with w2:
-                st.plotly_chart(
-                    make_waterfall_fig(filtered, "day", scenario, "Day margin bridge (filtered slice)", height=315),
-                    width="stretch",
-                )
+                show_chart("Day margin bridge (filtered slice)", make_waterfall_fig(filtered, "day", scenario, height=305))
         else:
             b = present_bands[0]
-            st.plotly_chart(
-                make_waterfall_fig(filtered, b, scenario, f"{b.title()} margin bridge (filtered slice)", height=315),
-                width="stretch",
-            )
+            show_chart(f"{b.title()} margin bridge (filtered slice)", make_waterfall_fig(filtered, b, scenario, height=305))
 
         # TWO aligned single-axis hourly charts (replaces dual-axis chart!)
         fig_ord, fig_cm = make_aligned_hourly_figs(filtered, scenario=scenario)
-        st.plotly_chart(fig_ord, width="stretch")
-        st.plotly_chart(fig_cm, width="stretch")
+        show_chart("Orders by hour (IST): night is ~17% of volume, peak hits 7–9 PM", fig_ord)
+        show_chart("Every night hour (0–3 IST) loses money; every day hour earns ₹90+", fig_cm)
 
         # Weekday x Hour orders heatmap
-        st.plotly_chart(make_weekday_hour_heatmap(filtered, height=310), width="stretch")
+        show_chart("Demand peaks 7–9 PM every weekday and fades after 1 AM", make_weekday_hour_heatmap(filtered, height=300))
 
 
 # ===========================================================================
@@ -705,7 +676,7 @@ with tab_exp:
         "lost **−₹7.47/assigned user** in total margin (p = 0.0204), did not clearly raise day orders or new night buyers, "
         "and showed **no measurable lift in week 8 (−0.03%, 95% CI: −7.1% to +7.5%)**."
     )
-    st.plotly_chart(make_weekly_lift_fig(wk_df, height=340), width="stretch")
+    show_chart("Free-delivery lift faded from +36.6% (W1) to no measurable lift in W8", make_weekly_lift_fig(wk_df, height=330))
 
     core = ["night_converted", "night_orders", "day_orders", "total_orders", "night_cm_primary", "day_cm_primary", "total_cm_primary"]
     itt_show = refs["m4_itt"][refs["m4_itt"]["metric"].isin(core)][
