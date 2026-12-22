@@ -11,11 +11,13 @@ if str(ROOT) not in sys.path:
 
 from app.metrics import (  # noqa: E402
     compute_kpis,
+    explain_empty_filter,
     filter_orders,
     format_inr_compact,
     format_inr_indian,
     load_dashboard_orders,
     load_store_nights,
+    order_margin_breakdown,
     store_night_breakeven_df,
     summarize_by_group,
     weekday_hour_matrix,
@@ -225,22 +227,52 @@ def test_phase2_heatmap_and_store_breakeven_helpers(orders_df):
 
 
 def test_phase2_empty_filter_state_no_crash():
-    """Selecting Pre-Launch (W1-W8) + Night must show friendly empty message with 0 exceptions."""
+    """Selecting weeks 1-8 + Night in the Dashboard filter bar must explain why with 0 exceptions."""
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
     at.run()
-    at.sidebar.radio[0].set_value("Pre-Launch (W1–W8)")
-    at.sidebar.multiselect[1].set_value(["night"])
+    # Set weeks slider to pre-launch (1, 8) and hour band to Night (no sidebar in Stage 1)
+    at.slider(key="flt_weeks").set_value((1, 8))
+    at.segmented_control(key="flt_band").set_value("Night")
     at.run()
     assert len(at.exception) == 0, f"Empty filter state crashed: {at.exception}"
-    assert any("No delivered orders match" in info.value for info in at.info)
+    assert any("week 9" in info.value.lower() for info in at.info)
 
 
 def test_phase2_single_colour_system_and_no_pie_or_dual_axis():
-    txt = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    txt = (ROOT / "app" / "charts.py").read_text(encoding="utf-8")
     for hex_c in ("#3730A3", "#B45309", "#0F766E", "#B91C1C", "#64748B"):
         assert hex_c in txt
     assert "go.Pie" not in txt and "px.pie" not in txt
     assert "overlaying=" not in txt, "No dual-axis charts allowed"
+
+
+def test_stage1_five_tabs_no_sidebar_and_line_by_line_margin(orders_df):
+    from streamlit.testing.v1 import AppTest
+
+    app_src = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    assert "st.sidebar" not in app_src, "Sidebar must be removed in Stage 1"
+
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at.run()
+    assert len(at.exception) == 0
+    assert [t.label for t in at.tabs] == [
+        "Decision", "Dashboard", "Experiment", "Simulator", "Answers and data"
+    ]
+
+    # Verify Night filter produces exact 29,343 orders and -₹21.52 margin per order
+    at.segmented_control(key="flt_band").set_value("Night")
+    at.run()
+    assert len(at.exception) == 0
+    metric_map = {m.label: m.value for m in at.metric}
+    assert metric_map["Orders"] == "29,343"
+    assert metric_map["Margin per order"] == "−₹21.52"
+
+    # Line-by-line order margin helper reconciles with order CM
+    one_night = orders_df[orders_df["is_since_launch"] & orders_df["is_night"]].iloc[0]
+    bd = order_margin_breakdown(one_night, scenario="primary")
+    assert bd.iloc[-1]["Line item"] == "Margin per order"
+    assert bd.iloc[-1]["Amount"] == format_inr_indian(one_night["cm_after_store_primary"], 2, plus=True)
+    assert "No city is selected" in explain_empty_filter([], "All", "All", (9, 16))
 

@@ -99,6 +99,55 @@ def store_night_breakeven_df(
     return agg.sort_values("actual_ord_per_sn", ascending=True).reset_index(drop=True)
 
 
+def order_margin_breakdown(row: pd.Series, scenario: str = "primary") -> pd.DataFrame:
+    """Return a clean line-by-line margin calculation table for one delivered order."""
+    ref_mult = {"primary": 0.0, "ref22": 0.22, "ref100": 1.00}[scenario]
+    gmv = float(row["gmv"])
+    discount = float(row["discount"])
+    goods_gm = 0.22 * (gmv - discount)
+    fee = float(row["delivery_fee"])
+    rider = float(row["rider_cost"])
+    pack = float(row["packaging_cost"])
+    ref_gmv = float(row["refund_gmv"])
+    ref_adj = ref_mult * ref_gmv
+    store_share = float(row["allocated_night_store_cost"])
+    total = goods_gm + fee - rider - pack - ref_adj - store_share
+
+    lines = [
+        ("Goods value minus discount", f"{format_inr_indian(gmv, 2)} − {format_inr_indian(discount, 2)}", format_inr_indian(gmv - discount, 2)),
+        ("22% margin on goods", "0.22 × goods after discount", format_inr_indian(goods_gm, 2, plus=True)),
+        ("Delivery fee collected", "Fee charged on order", format_inr_indian(fee, 2, plus=True)),
+        ("Rider cost", f"Hour {int(row['order_hour']):02d}:00 IST rate", format_inr_indian(-rider, 2)),
+        ("Packaging cost", "Fixed per order", format_inr_indian(-pack, 2)),
+    ]
+    if ref_mult > 0:
+        lines.append((f"Refund adjustment ({int(ref_mult * 100)}%)", f"Refund amount {format_inr_indian(ref_gmv, 2)}", format_inr_indian(-ref_adj, 2)))
+    if store_share > 0:
+        n_est = int(round(2300.0 / store_share))
+        lines.append(("Night store share", f"₹2,300 ÷ {n_est} orders that store-night", format_inr_indian(-store_share, 2)))
+    else:
+        lines.append(("Night store share", "Day order / no night store cost", "₹0.00"))
+    lines.append(("Margin per order", "Sum of lines above", format_inr_indian(total, 2, plus=True)))
+    return pd.DataFrame(lines, columns=["Line item", "How it is calculated", "Amount"])
+
+
+def explain_empty_filter(
+    cities: list[str], band: str, group: str, week_range: tuple[int, int]
+) -> str:
+    """Explain in plain words which filter caused an empty selection."""
+    if not cities:
+        return "No city is selected. Pick at least one city or click Reset filters."
+    if band == "Night" and week_range[1] <= 8:
+        return (
+            f"Night delivery launched in week 9 (28 Sep 2026), so weeks {week_range[0]}–{week_range[1]} "
+            "have no night orders. Choose weeks 9–16, pick All hours, or click Reset filters."
+        )
+    return (
+        f"No orders match {band.lower()} hours, {group.lower()} group, weeks {week_range[0]}–{week_range[1]} "
+        f"in {', '.join(cities)}. Widen a filter or click Reset filters."
+    )
+
+
 def load_dashboard_orders(path: Path | None = None) -> pd.DataFrame:
     """Load pre-allocated order parquet and compute exact order-level derived columns."""
     src = path or (PROC / "dashboard_orders.parquet")

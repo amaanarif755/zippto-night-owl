@@ -63,4 +63,4 @@ def test_simulator_tab_renders_with_zero_exceptions():
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
     at.run()
     assert len(at.exception) == 0
-    assert any("Break-Even Simulator" in t.label for t in at.tabs)
+    assert any("Simulator" in t.label for t in at.tabs)
