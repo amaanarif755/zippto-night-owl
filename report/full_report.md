@@ -12,9 +12,9 @@
 | Convert UTC → IST (+5:30) | 340,249 | +102,224 | 340,249 | All `legacy_pos` ISO `Z` rows converted. Night/day flips: 17,710 raw / 17,377 deduped all / 17,335 non-test; launch flips: 201 raw / 199 deduped. |
 | Deduplicate on exact order_id | 340,249 | -3,702 | 336,547 | Removed 3,702 extra rows (3,685 non-test + 17 test; only 1,133 exact byte copies). Preferred `app` copy (0 post-normalization diffs). |
 | Remove test orders | 336,547 | -900 | 335,647 | Dropped 900 unique `is_test = TRUE` rows (917 raw; all `C_TEST_QA`, GMV = ₹1.00). |
-| Separate & link `-R` refunds | 335,647 | -10,005 | 325,642 | Joined 10,005 unique refunds (10,128 raw) onto parent delivered orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23). |
+| Separate & link -R refunds | 335,647 | -10,005 | 325,642 | Joined 10,005 unique refunds (10,128 raw) onto parent delivered orders; attributed to parent timestamp (prevented 4,303 night/day and 33 launch misattributions; 36 logged on 2026-11-23). |
 | Separate cancelled orders | 325,642 | -8,661 | 316,981 | Saved 8,661 unique cancelled orders (8,793 raw) separately; kept delivered only (143,255 pre-day, 0 pre-night, 144,383 post-day, 29,343 post-night). |
-| Blank `delivered_minutes` check | 340,249 | +18,921 | 316,981 | All 18,921 raw blanks belong to non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED). `0` blank DELIVERED rows — none dropped/imputed needed. |
+| Blank delivered_minutes check | 340,249 | +18,921 | 316,981 | All 18,921 raw blanks belong to non-delivered rows (8,793 CANCELLED + 10,128 REFUNDED). 0 blank DELIVERED rows — none dropped or imputed. |
 
 ## 3. Unit Economics (M2)
 **Are night orders margin-positive?** No, not after fixed store costs (−₹21.52/order primary, though +₹48.71/order before store cost). Day orders earn +₹97.17/order.

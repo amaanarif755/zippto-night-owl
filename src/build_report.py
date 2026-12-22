@@ -15,6 +15,7 @@ import json
 import subprocess
 import duckdb
 import fitz
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -599,10 +600,10 @@ def format_q_result_table(item: dict) -> str:
         for col, v in zip(res.columns, row.values):
             if v == "":
                 cells.append("<td class='left'></td>")
-            elif isinstance(v, (int,)) or (isinstance(v, float) and v.is_integer() and "pct" not in col and "cm" not in col and "aov" not in col and "gmv" not in col and "user" not in col):
+            elif isinstance(v, (int, np.integer)) or (isinstance(v, (float, np.floating)) and float(v).is_integer() and not any(k in col for k in ("pct", "cm", "aov", "gmv", "user"))):
                 cells.append(f"<td class='left'>{int(v):,}</td>")
-            elif isinstance(v, float):
-                cells.append(f"<td class='left'>{v:,.4f}</td>" if "per_user" in col or "share" in col else f"<td class='left'>{v:,.2f}</td>")
+            elif isinstance(v, (float, np.floating)):
+                cells.append(f"<td class='left'>{float(v):,.4f}</td>" if "per_user" in col or "share" in col else f"<td class='left'>{float(v):,.2f}</td>")
             else:
                 cells.append(f"<td class='left'>{esc(v)}</td>")
         bdy += "<tr>" + "".join(cells) + "</tr>"
@@ -641,12 +642,12 @@ def build_all() -> None:
          f"Removed {dq['dups_removed']:,} extra rows ({dq['dups_nontest']:,} non-test + {dq['dups_test']:,} test; only {dq['exact_dups_raw']:,} exact byte copies). Preferred `app` copy (0 post-normalization diffs)."),
         ("Remove test orders", dq["dedup_rows"], -dq["test_unique"], dq["no_test_rows"],
          f"Dropped {dq['test_unique']:,} unique `is_test = TRUE` rows ({dq['test_raw']:,} raw; all `C_TEST_QA`, GMV = ₹1.00)."),
-        ("Separate & link `-R` refunds", dq["no_test_rows"], -dq["refund_unique"], dq["no_test_rows"] - dq["refund_unique"],
+        ("Separate & link -R refunds", dq["no_test_rows"], -dq["refund_unique"], dq["no_test_rows"] - dq["refund_unique"],
          f"Joined {dq['refund_unique']:,} unique refunds ({dq['refund_raw']:,} raw) onto parent delivered orders; attributed to parent timestamp (prevented {dq['refunds_cross_band']:,} night/day and {dq['refunds_cross_launch']:,} launch misattributions; {dq['refunds_nov23']} logged on 2026-11-23)."),
         ("Separate cancelled orders", dq["no_test_rows"] - dq["refund_unique"], -dq["cancelled_unique"], dq["delivered_total"],
          f"Saved {dq['cancelled_unique']:,} unique cancelled orders ({dq['cancelled_raw']:,} raw) separately; kept delivered only ({dq['pre_day']:,} pre-day, {dq['pre_night']:,} pre-night, {dq['post_day']:,} post-day, {dq['post_night']:,} post-night)."),
-        ("Blank `delivered_minutes` check", dq["raw_rows"], dq["blank_dm_raw"], dq["delivered_total"],
-         f"All {dq['blank_dm_raw']:,} raw blanks belong to non-delivered rows ({dq['blank_dm_cancelled']:,} CANCELLED + {dq['blank_dm_refunded']:,} REFUNDED). `{dq['blank_dm_delivered']}` blank DELIVERED rows — none dropped/imputed needed."),
+        ("Blank delivered_minutes check", dq["raw_rows"], dq["blank_dm_raw"], dq["delivered_total"],
+         f"All {dq['blank_dm_raw']:,} raw blanks belong to non-delivered rows ({dq['blank_dm_cancelled']:,} CANCELLED + {dq['blank_dm_refunded']:,} REFUNDED). {dq['blank_dm_delivered']} blank DELIVERED rows — none dropped or imputed."),
     ]
     m1_html = "".join(
         f"<tr><td class='left'><b>{esc(a)}</b></td><td>{b:,}</td><td>{c:+,}</td><td><b>{d:,}</b></td><td class='left'>{esc(e).replace('`','')}</td></tr>"
@@ -718,9 +719,16 @@ def build_all() -> None:
         f"<td>{r.diff:+.4f}</td><td>[{r.ci_low:+.4f}, {r.ci_high:+.4f}]</td><td>{fmt_p(r.p_value)}</td></tr>"
         for r in m4_bal.itertuples()
     )
+    def fmt_est(v: float, signed: bool = False) -> str:
+        if v == 0:
+            return "0.00"
+        if 0 < abs(v) < 0.0001:
+            return f"{v:+.1e}" if signed else f"{v:.1e}"
+        return f"{v:+.4f}" if signed else f"{v:.4f}"
+
     itt_html = "".join(
-        f"<tr><td class='left'>{esc(r.label)}</td><td>{r.control_mean:.4f}</td><td>{r.treat_mean:.4f}</td>"
-        f"<td><b>{r.diff:+.4f}</b></td><td>[{r.ci_low:+.4f}, {r.ci_high:+.4f}]</td>"
+        f"<tr><td class='left'>{esc(r.label)}</td><td>{fmt_est(r.control_mean)}</td><td>{fmt_est(r.treat_mean)}</td>"
+        f"<td><b>{fmt_est(r.diff, signed=True)}</b></td><td>[{fmt_est(r.ci_low, signed=True)}, {fmt_est(r.ci_high, signed=True)}]</td>"
         f"<td>{r.lift_pct:+.2f}%</td><td>{fmt_p(r.p_value)}</td><td>{fmt_p(r.p_bootstrap)}</td></tr>"
         for r in m4_itt.itertuples()
     )
@@ -732,8 +740,8 @@ def build_all() -> None:
     )
     wk_html = "".join(
         f"<tr><td class='left'>W{int(r.post_week_num)} ({esc(r.dates)})</td>"
-        f"<td>{r.ctrl_night_orders_pu:.4f}</td><td>{r.treat_night_orders_pu:.4f}</td>"
-        f"<td>{r.diff:+.4f}</td><td><b>{r.lift_pct:+.2f}%</b></td>"
+        f"<td>{fmt_est(r.ctrl_night_orders_pu)}</td><td>{fmt_est(r.treat_night_orders_pu)}</td>"
+        f"<td>{fmt_est(r.diff, signed=True)}</td><td><b>{r.lift_pct:+.2f}%</b></td>"
         f"<td>[{r.lift_ci_low:+.1f}%, {r.lift_ci_high:+.1f}%]</td>"
         f"<td>{fmt_p(r.p_value)}</td><td class='neg'>{fmt_inr(r.cm_diff, plus=True)}</td></tr>"
         for r in m4_wk.itertuples()
