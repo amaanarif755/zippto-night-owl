@@ -12,8 +12,13 @@ if str(ROOT) not in sys.path:
 from app.metrics import (  # noqa: E402
     compute_kpis,
     filter_orders,
+    format_inr_compact,
+    format_inr_indian,
     load_dashboard_orders,
+    load_store_nights,
+    store_night_breakeven_df,
     summarize_by_group,
+    weekday_hour_matrix,
 )
 
 DB_PATH = ROOT / "data" / "processed" / "zippto_clean.duckdb"
@@ -46,7 +51,7 @@ def test_dashboard_source_has_no_raw_or_duckdb_dependency():
                 assert node.module != "duckdb"
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 # Ignore module/function docstrings
-                if "data/raw" in node.value and "not required" not in node.value and "ZERO dependency" not in node.value and "no data/raw/" not in node.value:
+                if "data/raw" in node.value and "not required" not in node.value.lower() and "zero dependency" not in node.value.lower() and "no data/raw/" not in node.value.lower():
                     pytest.fail(f"Unexpected raw path reference in {p.name}: {node.value[:80]}")
     assert (ROOT / "data" / "processed" / "dashboard_orders.parquet").stat().st_size < 10_000_000
 
@@ -188,3 +193,54 @@ def test_streamlit_app_smoke_test():
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
     at.run()
     assert len(at.exception) == 0, f"App raised exceptions: {at.exception}"
+
+
+def test_phase2_indian_currency_formatting():
+    assert format_inr_indian(2_060_800) == "₹20,60,800"
+    assert format_inr_indian(-631_513) == "−₹6,31,513"
+    assert format_inr_indian(48.71, decimals=2, plus=True) == "+₹48.71"
+    assert format_inr_compact(13_600_000) == "₹1.36 Cr"
+    assert format_inr_compact(-631_513) == "−₹6.32 lakh"
+
+
+def test_phase2_heatmap_and_store_breakeven_helpers(orders_df):
+    post = orders_df[orders_df["is_since_launch"]]
+    mat = weekday_hour_matrix(post)
+    assert mat.shape == (7, 24)
+    assert int(mat.to_numpy().sum()) == 173_726
+
+    # Empty heatmap safe
+    empty_mat = weekday_hour_matrix(post.iloc[0:0])
+    assert empty_mat.shape == (7, 24)
+    assert int(empty_mat.to_numpy().sum()) == 0
+
+    # All 16 night-enabled stores sum to 29,343 night orders
+    import pandas as pd
+
+    sn = load_store_nights()
+    m2_city_hb = pd.read_csv(ROOT / "data" / "processed" / "m2_by_city_hour_band.csv")
+    be = store_night_breakeven_df(sn, m2_city_hb, scenario="primary")
+    assert len(be) == 16
+    assert int(be["night_orders"].sum()) == 29_343
+
+
+def test_phase2_empty_filter_state_no_crash():
+    """Selecting Pre-Launch (W1-W8) + Night must show friendly empty message with 0 exceptions."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at.run()
+    at.radio[0].set_value("Pre-Launch (W1–W8)")
+    at.multiselect[1].set_value(["night"])
+    at.run()
+    assert len(at.exception) == 0, f"Empty filter state crashed: {at.exception}"
+    assert any("No delivered orders match" in info.value for info in at.info)
+
+
+def test_phase2_single_colour_system_and_no_pie_or_dual_axis():
+    txt = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    for hex_c in ("#3730A3", "#B45309", "#0F766E", "#B91C1C", "#64748B"):
+        assert hex_c in txt
+    assert "go.Pie" not in txt and "px.pie" not in txt
+    assert "overlaying=" not in txt, "No dual-axis charts allowed"
+

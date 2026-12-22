@@ -18,6 +18,86 @@ SCENARIO_LABELS = {
     "ref100": "Sensitivity: -100% of refund",
 }
 
+WEEKDAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def format_inr_indian(val: float, decimals: int = 0, plus: bool = False) -> str:
+    """Format INR with Indian digit grouping (e.g. 2060800 -> ₹20,60,800)."""
+    if pd.isna(val):
+        return "—"
+    sign = "+" if (plus and val > 0) else ("−" if val < 0 else "")
+    av = abs(float(val))
+    fixed = f"{av:.{decimals}f}"
+    int_part, dot, frac_part = fixed.partition(".")
+    if len(int_part) > 3:
+        last3 = int_part[-3:]
+        rest = int_part[:-3]
+        groups = []
+        while len(rest) > 2:
+            groups.insert(0, rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            groups.insert(0, rest)
+        int_fmt = ",".join(groups) + "," + last3
+    else:
+        int_fmt = int_part
+    return f"{sign}₹{int_fmt}{dot + frac_part if dot else ''}"
+
+
+def format_inr_compact(val: float, plus: bool = False) -> str:
+    """Format large INR sums as ₹ lakh or ₹ Cr."""
+    if pd.isna(val):
+        return "—"
+    sign = "+" if (plus and val > 0) else ("−" if val < 0 else "")
+    av = abs(float(val))
+    if av >= 1e7:
+        return f"{sign}₹{av / 1e7:.2f} Cr"
+    if av >= 1e5:
+        return f"{sign}₹{av / 1e5:.2f} lakh"
+    return format_inr_indian(val, decimals=0, plus=plus)
+
+
+def weekday_hour_matrix(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a 7x24 matrix of delivered order counts (Mon-Sun x 0-23 IST)."""
+    if df.empty:
+        return pd.DataFrame(0, index=WEEKDAY_ORDER, columns=list(range(24)))
+    ts = pd.to_datetime(df["created_at_ist"])
+    tmp = pd.DataFrame({"weekday": ts.dt.day_of_week, "hour": df["order_hour"].astype(int)})
+    mat = (
+        tmp.groupby(["weekday", "hour"]).size().unstack(fill_value=0)
+        .reindex(index=range(7), columns=range(24), fill_value=0)
+    )
+    mat.index = WEEKDAY_ORDER
+    return mat
+
+
+def store_night_breakeven_df(
+    store_nights: pd.DataFrame, m2_city_hb: pd.DataFrame, scenario: str = "primary"
+) -> pd.DataFrame:
+    """Compute actual vs break-even orders per store-night for all 16 night stores."""
+    be_col = {
+        "primary": "breakeven_orders_primary",
+        "ref22": "breakeven_orders_ref22",
+        "ref100": "breakeven_orders_ref100",
+    }[scenario]
+    be_map = (
+        m2_city_hb[m2_city_hb["hour_band"] == "night"]
+        .set_index("city")[be_col]
+        .to_dict()
+    )
+    agg = (
+        store_nights.groupby(["store_id", "city"], as_index=False)
+        .agg(
+            store_nights=("night_date_ist", "count"),
+            night_orders=("delivered_night_orders", "sum"),
+        )
+    )
+    agg["actual_ord_per_sn"] = agg["night_orders"] / agg["store_nights"]
+    agg["breakeven_ord_per_sn"] = agg["city"].map(be_map)
+    agg["gap_to_be"] = agg["actual_ord_per_sn"] - agg["breakeven_ord_per_sn"]
+    agg["status"] = np.where(agg["gap_to_be"] >= 0, "Above BE", "Below BE")
+    return agg.sort_values("actual_ord_per_sn", ascending=True).reset_index(drop=True)
+
 
 def load_dashboard_orders(path: Path | None = None) -> pd.DataFrame:
     """Load pre-allocated order parquet and compute exact order-level derived columns."""
