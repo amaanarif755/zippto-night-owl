@@ -131,6 +131,69 @@ def load_store_nights(path: Path | None = None) -> pd.DataFrame:
     return pd.read_parquet(src)
 
 
+def load_simulator_arms(path: Path | None = None) -> pd.DataFrame:
+    src = path or (PROC / "simulator_city_arms.csv")
+    return pd.read_csv(src)
+
+
+def simulate_night_results(
+    sim_arms: pd.DataFrame,
+    fee_inr: int,
+    stores_by_city: dict[str, int],
+    retained_by_city: dict[str, float],
+    rider_cost: float,
+    refund_mode: str,
+) -> pd.DataFrame:
+    """Compute 8-week night contribution projection per city from tested arm rates.
+
+    Formula:
+        orders * retained * (cm_before_store - extra_rider_cost - refund_cost)
+        - store_cost_per_store_night * operating_nights * stores
+
+    fee_inr: 25 (tested control group) or 0 (tested free_delivery group).
+    refund_mode: 'none' (0%), '22%' (0.22), or 'full' (1.00).
+    """
+    group_map = {25: "control", 0: "free_delivery"}
+    if fee_inr not in group_map:
+        raise ValueError("fee_inr must be 25 or 0 (the two tested fee scenarios)")
+    ref_mult_map = {"none": 0.0, "22%": 0.22, "full": 1.00}
+    if refund_mode not in ref_mult_map:
+        raise ValueError(f"Unknown refund_mode: {refund_mode}")
+
+    ref_mult = ref_mult_map[refund_mode]
+    sub = sim_arms[sim_arms["experiment_group"] == group_map[fee_inr]].copy()
+
+    rows = []
+    for r in sub.itertuples():
+        stores = int(stores_by_city[r.city])
+        retained = float(retained_by_city[r.city])
+        extra_rider = float(rider_cost) - float(r.base_rider_cost_per_order)
+        refund_cost = ref_mult * float(r.refund_gmv_per_order)
+        unit_margin = float(r.cm_pre_store_primary_per_order) - extra_rider - refund_cost
+        fixed_cost = float(r.store_cost_per_store_night) * int(r.operating_nights) * stores
+        exp_orders = float(r.expected_night_orders_8wk)
+        ret_orders = exp_orders * retained
+        net_8wk = ret_orders * unit_margin - fixed_cost
+        be_ret_pct = (100.0 * fixed_cost / (exp_orders * unit_margin)) if (exp_orders * unit_margin) > 0 else np.nan
+        rows.append({
+            "city": r.city,
+            "fee_inr": fee_inr,
+            "stores": stores,
+            "retained_pct": 100.0 * retained,
+            "expected_orders": exp_orders,
+            "retained_orders": ret_orders,
+            "cm_pre_store_base": float(r.cm_pre_store_primary_per_order),
+            "extra_rider_cost": extra_rider,
+            "refund_cost": refund_cost,
+            "unit_margin": unit_margin,
+            "fixed_store_cost": fixed_cost,
+            "net_result_8wk": net_8wk,
+            "net_result_lakh": net_8wk / 1e5,
+            "breakeven_retention_pct": be_ret_pct,
+        })
+    return pd.DataFrame(rows).sort_values("net_result_8wk", ascending=False).reset_index(drop=True)
+
+
 def cm_cols(scenario: str) -> tuple[str, str]:
     if scenario not in SCENARIO_LABELS:
         raise ValueError(f"Unknown scenario: {scenario}")

@@ -22,6 +22,7 @@ def export_dashboard_data() -> None:
     try:
         orders_out = OUT_DIR / "dashboard_orders.parquet"
         sn_out = OUT_DIR / "dashboard_store_nights.parquet"
+        sim_out = OUT_DIR / "simulator_city_arms.csv"
 
         # Pre-allocate store cost (`allocated_night_store_cost`) BEFORE any filtering.
         # Keep only compact base columns + pre-allocated store cost so the committed file
@@ -74,8 +75,36 @@ def export_dashboard_data() -> None:
             ) TO '{sn_out.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD);
         """)
 
+        con.execute(f"""
+            COPY (
+                WITH city_tot AS (
+                    SELECT city, COUNT(*) AS city_total_users
+                    FROM exp_user_post
+                    GROUP BY city
+                )
+                SELECT
+                    p.city,
+                    p.experiment_group,
+                    t.city_total_users,
+                    COUNT(*) AS arm_assigned_users,
+                    SUM(p.night_orders) AS arm_night_orders,
+                    SUM(p.night_orders) * 1.0 / COUNT(*) AS night_orders_per_user,
+                    t.city_total_users * (SUM(p.night_orders) * 1.0 / COUNT(*)) AS expected_night_orders_8wk,
+                    SUM(p.night_cm_primary) / SUM(p.night_orders) AS cm_pre_store_primary_per_order,
+                    SUM(p.night_refund_gmv) / SUM(p.night_orders) AS refund_gmv_per_order,
+                    58.0 AS base_rider_cost_per_order,
+                    2300.0 AS store_cost_per_store_night,
+                    56 AS operating_nights
+                FROM exp_user_post p
+                JOIN city_tot t ON p.city = t.city
+                GROUP BY p.city, p.experiment_group, t.city_total_users
+                ORDER BY p.city, p.experiment_group
+            ) TO '{sim_out.as_posix()}' (HEADER, DELIMITER ',');
+        """)
+
         print(f"dashboard_orders.parquet:       {orders_out.stat().st_size / 1e6:.2f} MB")
         print(f"dashboard_store_nights.parquet: {sn_out.stat().st_size / 1e3:.1f} KB")
+        print(f"simulator_city_arms.csv:        {sim_out.stat().st_size} bytes")
     finally:
         con.close()
 

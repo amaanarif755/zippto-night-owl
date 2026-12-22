@@ -230,8 +230,8 @@ def test_phase2_empty_filter_state_no_crash():
 
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
     at.run()
-    at.radio[0].set_value("Pre-Launch (W1–W8)")
-    at.multiselect[1].set_value(["night"])
+    at.sidebar.radio[0].set_value("Pre-Launch (W1–W8)")
+    at.sidebar.multiselect[1].set_value(["night"])
     at.run()
     assert len(at.exception) == 0, f"Empty filter state crashed: {at.exception}"
     assert any("No delivered orders match" in info.value for info in at.info)

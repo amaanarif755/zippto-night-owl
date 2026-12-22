@@ -25,7 +25,9 @@ from app.metrics import (  # noqa: E402
     format_inr_compact,
     format_inr_indian,
     load_dashboard_orders,
+    load_simulator_arms,
     load_store_nights,
+    simulate_night_results,
     store_night_breakeven_df,
     summarize_by_group,
     weekday_hour_matrix,
@@ -103,12 +105,15 @@ st.markdown(
     }
     .tag-proj { border-color: #B45309; color: #92400E; background: #FEF3C7; }
     .tag-exp { border-color: #3730A3; color: #3730A3; background: #EEF2FF; }
+    .kpi-grid-5 {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.55rem; margin: 0.5rem 0 0.8rem 0;
+    }
     @media (max-width: 900px) {
-        .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+        .kpi-grid, .kpi-grid-5 { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 600px) {
         .block-container { padding-left: 0.7rem; padding-right: 0.7rem; padding-top: 3.1rem; }
-        .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 0.45rem; }
+        .kpi-grid, .kpi-grid-5 { grid-template-columns: repeat(2, 1fr); gap: 0.45rem; }
         .answer-banner .headline { font-size: 1.05rem; }
         .kpi-value { font-size: 1.08rem; }
         h2 { font-size: 1.25rem !important; line-height: 1.25 !important; }
@@ -127,6 +132,11 @@ def get_orders() -> pd.DataFrame:
 @st.cache_data(show_spinner=False)
 def get_store_nights() -> pd.DataFrame:
     return load_store_nights()
+
+
+@st.cache_data(show_spinner=False)
+def get_simulator_arms() -> pd.DataFrame:
+    return load_simulator_arms()
 
 
 @st.cache_data(show_spinner=False)
@@ -382,6 +392,7 @@ def fmt_p_str(p: float) -> str:
 # ---------------------------------------------------------------------------
 orders_all = get_orders()
 store_nights_all = get_store_nights()
+sim_arms_df = get_simulator_arms()
 refs = get_refs()
 
 # Fixed unfiltered post-launch snapshot for Tab 1 (Decision) — always accurate
@@ -451,8 +462,9 @@ filtered = filter_orders(
 # ---------------------------------------------------------------------------
 st.markdown("## Zippto Night Owl — Late-Night Profitability & Free-Delivery Readout")
 
-tab_decision, tab_explore, tab_drill, tab_exp, tab_q12, tab_dq = st.tabs([
+tab_decision, tab_sim, tab_explore, tab_drill, tab_exp, tab_q12, tab_dq = st.tabs([
     "Decision",
+    "Break-Even Simulator",
     "Margins & Hours",
     "Drill-Down (City → Store → Order)",
     "Experiment & Novelty",
@@ -531,7 +543,7 @@ with tab_decision:
             """
             <div class='stop-box'>
               <b>Stop Rule &amp; Open Decisions</b><br>
-              • <b>Close</b> night delivery in a trial city if over 6 weeks its night margin after store cost is <b>negative</b>, OR if 15-min on-time % drops <b>more than 10 points</b> vs baseline (~80%).<br>
+              • <b>Close</b> night delivery in a trial city if over 6 weeks its night margin after store cost is <b>negative</b>, OR if 15-min on-time % drops <b>more than 10 points</b> vs <b>that city's 2-week fee-only period</b>.<br>
               • Uses the <b>primary margin formula</b> unless Finance confirms a different refund cost; headroom is thin (89.2% retention Gurugram, 84.6% Hyderabad).<br>
               • <b>Which 2 stores to keep is open:</b> store volumes are nearly equal, so it needs location and delivery-distance data we do not have.
             </div>
@@ -541,7 +553,140 @@ with tab_decision:
 
 
 # ===========================================================================
-# TAB 2: MARGINS & HOURS (Filter-responsive KPIs + aligned hourly + heatmap)
+# TAB 2: BREAK-EVEN SIMULATOR (PROJECTION — Phase 3)
+# ===========================================================================
+with tab_sim:
+    st.markdown(
+        "<div class='sla-note'>"
+        "<b>PROJECTION — untested assumptions:</b> Only the <b>₹25</b> (control) and <b>₹0</b> (free-delivery) fee scenarios were tested in the experiment. "
+        "Store cuts, order retention %, and rider-cost changes are <b>assumptions</b>, not observed results."
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "**Formula (8-week night result per city):**  \n"
+        "`orders × retained × (margin before store cost − extra rider cost − refund cost) − (2,300 × 56 × stores)`"
+    )
+
+    sc1, sc2, sc3 = st.columns([1.15, 1.15, 1.3])
+    with sc1:
+        sim_fee = st.radio(
+            "Fee scenario (tested only)",
+            options=[25, 0],
+            index=0,
+            horizontal=True,
+            format_func=lambda v: f"₹{v} (control)" if v == 25 else "₹0 (free delivery)",
+        )
+    with sc2:
+        sim_refund = st.radio(
+            "Refund cost assumption",
+            options=["none", "22%", "full"],
+            index=0,
+            horizontal=True,
+            format_func=lambda k: {"none": "None (primary)", "22%": "22% of refund", "full": "Full (100%)"}[k],
+        )
+    with sc3:
+        sim_rider = st.slider("Rider cost per night order (₹)", min_value=50, max_value=75, value=58, step=1)
+
+    sim_cities = sorted(sim_arms_df["city"].unique().tolist())
+    default_stores = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
+    st.markdown("**Store count (1–4) & retained orders (50–100%) per city:**")
+    sim_cols = st.columns(len(sim_cities))
+    stores_map: dict[str, int] = {}
+    ret_map: dict[str, float] = {}
+    for col_ui, city in zip(sim_cols, sim_cities):
+        with col_ui:
+            stores_map[city] = st.slider(
+                f"{city} night stores", min_value=1, max_value=4,
+                value=default_stores.get(city, 4), step=1, key=f"sim_st_{city}",
+            )
+            ret_pct = st.slider(
+                f"{city} orders retained (%)", min_value=50, max_value=100,
+                value=100, step=1, key=f"sim_ret_{city}",
+            )
+            ret_map[city] = ret_pct / 100.0
+
+    sim_df = simulate_night_results(
+        sim_arms_df,
+        fee_inr=sim_fee,
+        stores_by_city=stores_map,
+        retained_by_city=ret_map,
+        rider_cost=float(sim_rider),
+        refund_mode=sim_refund,
+    )
+    tot_8wk = float(sim_df["net_result_8wk"].sum())
+    tot_lakh = tot_8wk / 1e5
+    tot_cls = "gain" if tot_8wk >= 0 else "loss"
+
+    st.markdown(
+        f"<div class='kpi-grid-5'>"
+        + kpi_html("Total 8-Wk Result [PROJ.]", format_inr_compact(tot_8wk, plus=True), f"{'Profitable' if tot_8wk >= 0 else 'Loss'} · {sum(stores_map.values())} stores", cls=tot_cls)
+        + "".join(
+            kpi_html(
+                f"{r.city} ({int(r.stores)} st)",
+                format_inr_compact(r.net_result_8wk, plus=True),
+                f"BE ret: {r.breakeven_retention_pct:.1f}%" if pd.notna(r.breakeven_retention_pct) else "BE ret: N/A (unit loss)",
+                cls="gain" if r.net_result_8wk >= 0 else "loss",
+            )
+            for r in sim_df.itertuples()
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    bar_colors = [C_GAIN if v >= 0 else C_LOSS for v in sim_df["net_result_lakh"]]
+    fig_sim = go.Figure(
+        go.Bar(
+            x=sim_df["city"],
+            y=sim_df["net_result_lakh"],
+            marker_color=bar_colors,
+            text=[f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.2f}L" for v in sim_df["net_result_lakh"]],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>8-week result: ₹%{y:.2f} lakh<extra>PROJECTION</extra>",
+        )
+    )
+    fig_sim.add_hline(y=0, line_dash="dash", line_color=C_DARK, line_width=1.2)
+    y_min = min(-2.5, float(sim_df["net_result_lakh"].min()) - 0.8)
+    y_max = max(2.0, float(sim_df["net_result_lakh"].max()) + 0.8)
+    chart_layout(fig_sim, "8-week night result (₹ lakh)", height=310, has_legend=False)
+    fig_sim.update_yaxes(range=[y_min, y_max])
+    show_chart(
+        f"PROJECTION: {'+' if tot_lakh > 0 else ('−' if tot_lakh < 0 else '')}₹{abs(tot_lakh):.2f} lakh across 4 cities (₹{sim_fee} fee, {sim_refund} refund, ₹{sim_rider} rider)",
+        fig_sim,
+    )
+
+    sim_disp = sim_df[[
+        "city", "stores", "expected_orders", "retained_pct", "retained_orders",
+        "cm_pre_store_base", "extra_rider_cost", "refund_cost", "unit_margin",
+        "fixed_store_cost", "net_result_lakh", "breakeven_retention_pct",
+    ]].copy()
+    sim_disp["expected_orders"] = sim_disp["expected_orders"].map(lambda v: f"{v:,.0f}")
+    sim_disp["retained_pct"] = sim_disp["retained_pct"].map(lambda v: f"{v:.0f}%")
+    sim_disp["retained_orders"] = sim_disp["retained_orders"].map(lambda v: f"{v:,.0f}")
+    for c in ("cm_pre_store_base", "extra_rider_cost", "refund_cost", "unit_margin"):
+        sim_disp[c] = sim_disp[c].map(lambda v: format_inr_indian(v, 2, plus=(c == "unit_margin")))
+    sim_disp["fixed_store_cost"] = sim_disp["fixed_store_cost"].map(format_inr_indian)
+    sim_disp["net_result_lakh"] = sim_disp["net_result_lakh"].map(lambda v: f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.2f} lakh")
+    sim_disp["breakeven_retention_pct"] = sim_disp["breakeven_retention_pct"].map(
+        lambda v: ("Unachievable" if pd.isna(v) else (f"{v:.1f}% (>100%)" if v > 100 else f"{v:.1f}%"))
+    )
+    sim_disp.columns = [
+        "City", "Stores", "Base Orders", "Retained %", "Retained Ord",
+        "CM Pre-Store", "Extra Rider", "Refund Cost", "Unit Margin",
+        "Fixed Store Cost", "8-Wk Result (PROJ.)", "Ret. Needed to BE",
+    ]
+    st.dataframe(sim_disp, width="stretch", hide_index=True)
+    if (sim_df["unit_margin"] < 0).any():
+        st.warning("Unit margin before store cost is negative under this rider/refund combination — break-even is unachievable regardless of order count.")
+    st.caption(
+        "Defaults reproduce the recommended plan (`₹25`, 4/4/2/2 stores, 100% retention, `₹58` rider): "
+        "**+₹1.47 lakh** (primary) · **+₹0.69 lakh** (22% refund) · **−₹2.07 lakh** (full refund). "
+        "Inputs loaded from committed `data/processed/simulator_city_arms.csv` (no typed-in city numbers)."
+    )
+
+
+# ===========================================================================
+# TAB 3: MARGINS & HOURS (Filter-responsive KPIs + aligned hourly + heatmap)
 # ===========================================================================
 with tab_explore:
     if filtered.empty:
