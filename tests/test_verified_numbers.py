@@ -184,3 +184,31 @@ def test_phase1_memo_and_report_rules():
     assert "What I checked myself" in full_html
     assert "102,359" in full_html
     assert "Are night orders margin-positive?" in full_html
+    assert "Mumbai does not break even" in full_html
+
+
+def test_fresh_planned_store_breakeven_retention(fresh_con):
+    """Verify report 3.3 break-even retention uses PLANNED store counts (4 BLR/MUM, 2 GUR/HYD)."""
+    rows = {
+        r[0]: (round(float(r[1]), 1), round(float(r[2]), 1), round(float(r[3]), 1))
+        for r in fresh_con.execute("""
+            WITH u AS (SELECT city, COUNT(*) AS tot_u FROM exp_user_post GROUP BY city),
+            c AS (
+                SELECT city, COUNT(*) AS cu,
+                       SUM(night_cm_primary) AS cp,
+                       SUM(night_cm_ref22) AS c22,
+                       SUM(night_cm_ref100) AS c100
+                FROM exp_user_post WHERE experiment_group = 'control' GROUP BY city
+            )
+            SELECT
+                u.city,
+                100.0 * ((CASE WHEN u.city IN ('Bengaluru','Mumbai') THEN 4 ELSE 2 END) * 56 * 2300.0) / (c.cp / c.cu * u.tot_u),
+                100.0 * ((CASE WHEN u.city IN ('Bengaluru','Mumbai') THEN 4 ELSE 2 END) * 56 * 2300.0) / (c.c22 / c.cu * u.tot_u),
+                100.0 * ((CASE WHEN u.city IN ('Bengaluru','Mumbai') THEN 4 ELSE 2 END) * 56 * 2300.0) / (c.c100 / c.cu * u.tot_u)
+            FROM u JOIN c USING (city)
+        """).fetchall()
+    }
+    assert rows["Bengaluru"] == (87.2, 91.7, 112.1)
+    assert rows["Mumbai"] == (101.2, 106.3, 129.4)
+    assert rows["Gurugram"] == (89.2, 93.9, 115.1)
+    assert rows["Hyderabad"] == (84.6, 87.7, 100.4)

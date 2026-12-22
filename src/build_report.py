@@ -128,10 +128,10 @@ def load_all_facts() -> dict:
             ORDER BY t.today_post_p DESC
         """.replace("c.ctrl_cm_r100 / c.ctrl_users * u.tot_u_alias if False else ", "")).df()
 
-        proj["ret_2st_p"] = 100.0 * (2 * 56 * 2300.0) / (
+        proj["ret_plan_p"] = 100.0 * (proj["plan_stores"] * 56 * 2300.0) / (
             proj["proj_orders"] * proj["ctrl_cm_pre_po"]
         )
-        # Exact retention % for -22% and -100% refund
+        # Exact retention % for -22% and -100% refund at PLANNED store counts (4 BLR, 4 MUM, 2 GUR, 2 HYD)
         ref_ret = con.execute("""
             WITH u AS (SELECT city, COUNT(*) AS tot_u FROM exp_user_post GROUP BY city),
             c AS (
@@ -141,8 +141,8 @@ def load_all_facts() -> dict:
                 FROM exp_user_post WHERE experiment_group='control' GROUP BY city
             )
             SELECT u.city,
-                   100.0 * (2*56*2300.0) / (c.c22 / c.cu * u.tot_u) AS ret_2st_r22,
-                   100.0 * (2*56*2300.0) / (c.c100 / c.cu * u.tot_u) AS ret_2st_r100
+                   100.0 * ((CASE WHEN u.city IN ('Bengaluru','Mumbai') THEN 4 ELSE 2 END)*56*2300.0) / (c.c22 / c.cu * u.tot_u) AS ret_plan_r22,
+                   100.0 * ((CASE WHEN u.city IN ('Bengaluru','Mumbai') THEN 4 ELSE 2 END)*56*2300.0) / (c.c100 / c.cu * u.tot_u) AS ret_plan_r100
             FROM u JOIN c USING(city)
         """).df()
         proj = proj.merge(ref_ret, on="city", how="left")
@@ -410,8 +410,8 @@ def build_memo_markdown_and_html(f: dict, standalone: bool = False) -> tuple[str
     hyd_ord = float(cb_n.loc["Hyderabad", "actual_orders_per_store_night"])
     gur_be = float(cb_n.loc["Gurugram", "breakeven_orders_primary"])
     hyd_be = float(cb_n.loc["Hyderabad", "breakeven_orders_primary"])
-    gur_ret = float(proj.loc[proj["city"] == "Gurugram", "ret_2st_p"].iloc[0])
-    hyd_ret = float(proj.loc[proj["city"] == "Hyderabad", "ret_2st_p"].iloc[0])
+    gur_ret = float(proj.loc[proj["city"] == "Gurugram", "ret_plan_p"].iloc[0])
+    hyd_ret = float(proj.loc[proj["city"] == "Hyderabad", "ret_plan_p"].iloc[0])
     gur_hy_share = 100.0 * float(
         proj.loc[proj["city"].isin(["Gurugram", "Hyderabad"]), "today_post_p"].sum() / tot_today
     )
@@ -690,7 +690,7 @@ def build_all() -> None:
         f"<td class='{'pos' if r.plan_p>=0 else 'neg'}'>{fmt_lakh_short(r.plan_p)}</td>"
         f"<td class='{'pos' if r.plan_r22>=0 else 'neg'}'>{fmt_lakh_short(r.plan_r22)}</td>"
         f"<td class='neg'>{fmt_lakh_short(r.plan_r100)}</td>"
-        f"<td>{r.ret_2st_p:.1f}% / {r.ret_2st_r22:.1f}% / {r.ret_2st_r100:.1f}%</td></tr>"
+        f"<td>{r.ret_plan_p:.1f}% / {r.ret_plan_r22:.1f}% / {r.ret_plan_r100:.1f}%</td></tr>"
         for r in proj.itertuples()
     )
 
@@ -803,7 +803,7 @@ def build_all() -> None:
 <img src="assets/fig2_city_breakeven.png" class="chart" alt="City Break-Even Orders per Store-Night">
 
 <h3>3.3 Phased Plan Scenario Detail <span class="proj-tag">PROJECTION</span></h3>
-<p>All fee-restored columns are <b>PROJECTIONS</b> scaled from each city’s <code>control</code> arm (₹25 fee), keeping Bengaluru and Mumbai at 4 stores (no Mumbai cut). Consolidation to 2 stores in Gurugram and Hyderabad is untested and assumes unchanged ₹58 rider cost.</p>
+<p>All fee-restored columns are <b>PROJECTIONS</b> scaled from each city’s <code>control</code> arm (₹25 fee), keeping Bengaluru and Mumbai at 4 stores (no Mumbai cut). Break-even retention % is calculated for each city’s <b>planned store count</b> (4 for Bengaluru and Mumbai; 2 for Gurugram and Hyderabad). <b>Mumbai does not break even in this projection</b> (needs 101.2% of expected orders at 4 stores, primary; 106.3% at −22% refund; 129.4% at full refund). Consolidation to 2 stores in Gurugram and Hyderabad is untested and assumes unchanged ₹58 rider cost.</p>
 <table>
   <thead><tr><th class="left">City</th><th>Plan St</th><th>Actual Ord</th><th>Proj Ord</th><th>CM Pre (Today)</th><th>CM Pre (Ctrl)</th><th>Today (Prim)</th><th>Fee-Only 4St</th><th>Plan (Prim)</th><th>Plan (−22%)</th><th>Plan (−100%)</th><th>Ret. to BE (P / −22% / −100%)</th></tr></thead>
   <tbody>{proj_html}</tbody>
@@ -899,6 +899,11 @@ def build_all() -> None:
       <td class="left"><b>Tests &amp; Guardrails</b></td>
       <td class="left"><b>Antigravity</b> built DuckDB SQL, Parquet export, Streamlit UI, and automated <code>pytest</code> checks (incl. fresh-from-raw verification).</td>
       <td class="left">Automated tests caught DuckDB exporting <code>DECIMAL</code> columns into pandas (fixed with explicit <code>DOUBLE</code> casts) and confirmed zero runtime dependency on <code>data/raw/</code> or <code>.duckdb</code>.</td>
+    </tr>
+    <tr>
+      <td class="left"><b>Report vs Simulator Audit</b></td>
+      <td class="left"><b>Claude</b> cross-checked the Phase 1 report against Phase 3 simulator screenshots; <b>Antigravity</b> fixed the SQL and added a test.</td>
+      <td class="left"><b>Error caught:</b> Report section 3.3 mistakenly showed <b>2-store</b> break-even retention beside <b>4-store</b> results for Bengaluru and Mumbai (e.g., Mumbai printed 50.6% instead of <b>101.2%</b>). Fixed to compute retention at the planned store count (4 BLR / 4 MUM / 2 GUR / 2 HYD) and stated that Mumbai does not break even in this projection.</td>
     </tr>
   </tbody>
 </table>

@@ -325,13 +325,26 @@ def make_weekly_lift_fig(wk: pd.DataFrame, height: int = 325) -> go.Figure:
     return fig
 
 
-def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure, go.Figure]:
-    hr = summarize_by_group(df, ["order_hour"], scenario=scenario).sort_values("order_hour")
+def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure, go.Figure, str, str]:
+    """Return two vertically aligned single-axis hourly figures + data-driven titles.
+
+    Reindexes across hours 0..23 so hours with zero orders (e.g., 4-5 IST) leave a
+    clean gap instead of drawing a misleading diagonal slope.
+    """
+    hr = (
+        summarize_by_group(df, ["order_hour"], scenario=scenario)
+        .set_index("order_hour")
+        .reindex(range(24))
+    )
+    hr.index.name = "order_hour"
+    hr = hr.reset_index()
+    hr["orders_plot"] = hr["orders"].fillna(0).astype(int)
+
     bar_colors = [C_NIGHT if h < 4 else C_DAY for h in hr["order_hour"]]
     fig_ord = go.Figure(
         go.Bar(
-            x=hr["order_hour"], y=hr["orders"], marker_color=bar_colors,
-            text=[f"{int(v):,}" if v > 0 else "" for v in hr["orders"]],
+            x=hr["order_hour"], y=hr["orders_plot"], marker_color=bar_colors,
+            text=[f"{int(v):,}" if v > 0 else "" for v in hr["orders_plot"]],
             textposition="outside", textfont=dict(size=8.2),
             name="Delivered orders",
             customdata=["Night (00–03)" if h < 4 else "Day (04–23)" for h in hr["order_hour"]],
@@ -340,17 +353,29 @@ def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure
     )
     chart_layout(fig_ord, "Delivered orders", height=225, has_legend=False)
     fig_ord.update_xaxes(dtick=1, range=[-0.6, 23.6], showticklabels=False)
-    fig_ord.update_yaxes(range=[0, float(hr["orders"].max()) * 1.24])
+    fig_ord.update_yaxes(range=[0, max(10.0, float(hr["orders_plot"].max()) * 1.24)])
 
-    cm_colors = [C_LOSS if v < 0 else C_GAIN for v in hr["cm_post_store"]]
-    cm_symbols = ["x" if v < 0 else "circle" for v in hr["cm_post_store"]]
+    # Dynamic title for orders by hour
+    tot_ord = int(hr["orders_plot"].sum())
+    night_ord = int(hr.loc[hr["order_hour"] < 4, "orders_plot"].sum())
+    night_share = 100.0 * night_ord / tot_ord if tot_ord > 0 else 0.0
+    pk_row = hr.loc[hr["orders_plot"].idxmax()]
+    ord_title = (
+        f"Orders by hour (IST): night is {night_share:.1f}% of slice, "
+        f"peak at {int(pk_row['order_hour']):02d}:00 ({int(pk_row['orders_plot']):,} orders)"
+    )
+
+    valid_hr = hr.dropna(subset=["cm_post_store"])
+    cm_colors = [C_LOSS if (pd.notna(v) and v < 0) else C_GAIN for v in hr["cm_post_store"]]
+    cm_symbols = ["x" if (pd.notna(v) and v < 0) else "circle" for v in hr["cm_post_store"]]
     fig_cm = go.Figure(
         go.Scatter(
             x=hr["order_hour"], y=hr["cm_post_store"], mode="lines+markers+text",
+            connectgaps=False,  # leave explicit gap across hours 4-5 (no orders)
             line=dict(color=C_NEUTRAL, width=1.8),
             marker=dict(size=8, color=cm_colors, symbol=cm_symbols),
-            text=[f"{'−' if v < 0 else '+'}₹{abs(v):.0f}" for v in hr["cm_post_store"]],
-            textposition=["bottom center" if v < 0 else "top center" for v in hr["cm_post_store"]],
+            text=["" if pd.isna(v) else f"{'−' if v < 0 else '+'}₹{abs(v):.0f}" for v in hr["cm_post_store"]],
+            textposition=["bottom center" if (pd.notna(v) and v < 0) else "top center" for v in hr["cm_post_store"]],
             textfont=dict(size=8.0),
             name="Margin / order (₹)",
             hovertemplate="<b>Hour %{x}:00 IST</b><br>Margin/order: ₹%{y:.2f}<extra></extra>",
@@ -358,14 +383,38 @@ def make_aligned_hourly_figs(df: pd.DataFrame, scenario: str) -> tuple[go.Figure
     )
     fig_cm.add_hline(y=0, line_dash="dash", line_color=C_LOSS, line_width=1.4)
     chart_layout(fig_cm, "Margin / order (₹)", height=235, has_legend=False)
-    fig_cm.update_xaxes(title="Hour of day (IST)", dtick=1, range=[-0.6, 23.6])
-    lo_y = min(-35.0, float(hr["cm_post_store"].min()) - 25.0)
-    hi_y = max(120.0, float(hr["cm_post_store"].max()) + 28.0)
+    fig_cm.update_xaxes(title="Hour of day (IST) — gap at 04–05 where no orders occur", dtick=1, range=[-0.6, 23.6])
+    lo_y = min(-15.0, float(valid_hr["cm_post_store"].min()) - 25.0)
+    hi_y = max(35.0, float(valid_hr["cm_post_store"].max()) + 28.0)
     fig_cm.update_yaxes(range=[lo_y, hi_y])
-    return fig_ord, fig_cm
+
+    # Dynamic title for margin by hour
+    n_hr = valid_hr[valid_hr["order_hour"] < 4]
+    d_hr = valid_hr[valid_hr["order_hour"] >= 4]
+    parts = []
+    if not n_hr.empty:
+        n_neg = int((n_hr["cm_post_store"] < 0).sum())
+        n_tot = int(len(n_hr))
+        if n_neg == n_tot:
+            parts.append(f"All {n_tot} night hours lose money")
+        elif n_neg == 0:
+            parts.append(f"All {n_tot} night hours are positive (avg {format_inr_indian(float((n_hr['cm_post_store']*n_hr['orders']).sum()/n_hr['orders'].sum()), 2, plus=True)}/ord)")
+        else:
+            parts.append(f"{n_neg} of {n_tot} night hours lose money")
+    if not d_hr.empty:
+        d_neg = int((d_hr["cm_post_store"] < 0).sum())
+        d_tot = int(len(d_hr))
+        if d_neg == 0:
+            parts.append(f"all {d_tot} active day hours earn {format_inr_indian(float(d_hr['cm_post_store'].min()), 0, plus=True)}+")
+        elif d_neg == d_tot:
+            parts.append(f"all {d_tot} active day hours lose money")
+        else:
+            parts.append(f"{d_neg} of {d_tot} active day hours lose money")
+    cm_title = "Margin / order by hour: " + "; ".join(parts)
+    return fig_ord, fig_cm, ord_title, cm_title
 
 
-def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 300) -> go.Figure:
+def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 300) -> tuple[go.Figure, str]:
     mat = weekday_hour_matrix(df)
     fig = go.Figure(
         go.Heatmap(
@@ -380,7 +429,10 @@ def make_weekday_hour_heatmap(df: pd.DataFrame, height: int = 300) -> go.Figure:
     chart_layout(fig, "Weekday (IST)", height=height, has_legend=False)
     fig.update_xaxes(title="Hour of day (IST)", side="bottom", dtick=1)
     fig.update_yaxes(autorange="reversed", showgrid=False)
-    return fig
+    arr = mat.to_numpy()
+    r_idx, c_idx = np.unravel_index(int(arr.argmax()), arr.shape)
+    hm_title = f"Peak cell in filtered slice: {mat.index[r_idx]} at {int(mat.columns[c_idx]):02d}:00 IST ({int(arr[r_idx, c_idx]):,} orders)"
+    return fig, hm_title
 
 
 def fmt_p_str(p: float) -> str:
@@ -486,7 +538,7 @@ with tab_decision:
               <div class='sub'>
                 <b>Observed evidence:</b>
                 (a) Pre-store margin is <b>{format_inr_indian(night_kpi_all['cm_before_store_per_order'], 2, plus=True)}/order</b> (positive in all 4 cities), but store cost is <b>{format_inr_indian(night_kpi_all['avg_store_cost'], 2)}/order</b>.
-                (b) Free delivery lost <b>{format_inr_indian(abs(float(itt_df.loc['total_cm_primary','diff'])), 2)}/user</b> (p = {fmt_p_str(float(itt_df.loc['total_cm_primary','p_value']))}) with <b>no measurable lift in W8</b> ({wk8['lift_pct']:+.2f}%, CI: {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%).
+                (b) Free delivery lost <b>{format_inr_indian(abs(float(itt_df.loc['total_cm_primary','diff'])), 2)}/user</b> (before store cost and refunds; p = {fmt_p_str(float(itt_df.loc['total_cm_primary','p_value']))}) with <b>no measurable lift in W8</b> ({wk8['lift_pct']:+.2f}%, CI: {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%).
                 (c) Gurugram &amp; Hyderabad get ~23 ord/store-night vs 46–48 needed.
               </div>
             </div>
@@ -650,8 +702,9 @@ with tab_sim:
     y_max = max(2.0, float(sim_df["net_result_lakh"].max()) + 0.8)
     chart_layout(fig_sim, "8-week night result (₹ lakh)", height=310, has_legend=False)
     fig_sim.update_yaxes(range=[y_min, y_max])
+    refund_lbl = {"none": "no refund cost", "22%": "22% refund", "full": "full refund"}[sim_refund]
     show_chart(
-        f"PROJECTION: {'+' if tot_lakh > 0 else ('−' if tot_lakh < 0 else '')}₹{abs(tot_lakh):.2f} lakh across 4 cities (₹{sim_fee} fee, {sim_refund} refund, ₹{sim_rider} rider)",
+        f"PROJECTION: {'+' if tot_lakh > 0 else ('−' if tot_lakh < 0 else '')}₹{abs(tot_lakh):.2f} lakh across 4 cities (₹{sim_fee} fee, {refund_lbl}, ₹{sim_rider} rider)",
         fig_sim,
     )
 
@@ -679,9 +732,8 @@ with tab_sim:
     if (sim_df["unit_margin"] < 0).any():
         st.warning("Unit margin before store cost is negative under this rider/refund combination — break-even is unachievable regardless of order count.")
     st.caption(
-        "Defaults reproduce the recommended plan (`₹25`, 4/4/2/2 stores, 100% retention, `₹58` rider): "
-        "**+₹1.47 lakh** (primary) · **+₹0.69 lakh** (22% refund) · **−₹2.07 lakh** (full refund). "
-        "Inputs loaded from committed `data/processed/simulator_city_arms.csv` (no typed-in city numbers)."
+        "Defaults reproduce the recommended plan (₹25 fee, 4/4/2/2 stores, 100% retention, ₹58 rider): "
+        "**+₹1.47 lakh** (primary) · **+₹0.69 lakh** (22% refund) · **−₹2.07 lakh** (full refund)."
     )
 
 
@@ -712,25 +764,32 @@ with tab_explore:
             unsafe_allow_html=True,
         )
 
-        # Night vs Day Waterfall side-by-side (whichever bands are present)
+        # Night vs Day Waterfall side-by-side (data-driven titles!)
         present_bands = [b for b in ("night", "day") if b in filtered["hour_band"].unique()]
+        def wf_title(band_name: str) -> str:
+            bk = compute_kpis(filtered[filtered["hour_band"] == band_name], scenario=scenario)
+            cm_v = bk["cm_after_store_per_order"]
+            status = "gain" if cm_v >= 0 else "loss"
+            return f"{band_name.title()} margin: {format_inr_indian(cm_v, 2, plus=True)}/ord ({status}; pre-store {format_inr_indian(bk['cm_before_store_per_order'], 2, plus=True)})"
+
         if len(present_bands) == 2:
             w1, w2 = st.columns(2)
             with w1:
-                show_chart("Night margin bridge (filtered slice)", make_waterfall_fig(filtered, "night", scenario, height=305))
+                show_chart(wf_title("night"), make_waterfall_fig(filtered, "night", scenario, height=305))
             with w2:
-                show_chart("Day margin bridge (filtered slice)", make_waterfall_fig(filtered, "day", scenario, height=305))
+                show_chart(wf_title("day"), make_waterfall_fig(filtered, "day", scenario, height=305))
         else:
             b = present_bands[0]
-            show_chart(f"{b.title()} margin bridge (filtered slice)", make_waterfall_fig(filtered, b, scenario, height=305))
+            show_chart(wf_title(b), make_waterfall_fig(filtered, b, scenario, height=305))
 
-        # TWO aligned single-axis hourly charts (replaces dual-axis chart!)
-        fig_ord, fig_cm = make_aligned_hourly_figs(filtered, scenario=scenario)
-        show_chart("Orders by hour (IST): night is ~17% of volume, peak hits 7–9 PM", fig_ord)
-        show_chart("Every night hour (0–3 IST) loses money; every day hour earns ₹90+", fig_cm)
+        # TWO aligned single-axis hourly charts (gap at 04-05, data-driven titles!)
+        fig_ord, fig_cm, ord_title, cm_title = make_aligned_hourly_figs(filtered, scenario=scenario)
+        show_chart(ord_title, fig_ord)
+        show_chart(cm_title, fig_cm)
 
-        # Weekday x Hour orders heatmap
-        show_chart("Demand peaks 7–9 PM every weekday and fades after 1 AM", make_weekday_hour_heatmap(filtered, height=300))
+        # Weekday x Hour orders heatmap (data-driven title!)
+        fig_hm, hm_title = make_weekday_hour_heatmap(filtered, height=300)
+        show_chart(hm_title, fig_hm)
 
 
 # ===========================================================================
