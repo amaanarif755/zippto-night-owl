@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Zippto Night Owl — CFO Memo</title><style>
+@page { size: A4; margin: 9.5mm 11mm 10mm 11mm; }
+@page memo { size: A4; margin: 7.5mm 10mm 7.5mm 10mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-size: 8.8pt;
+  line-height: 1.38;
+  color: #0F172A;
+  margin: 0;
+  padding: 0;
+}
+.memo-page { page: memo; page-break-after: always; }
+.memo-page.standalone { page-break-after: auto; }
+.memo-header {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  color: #F8FAFC;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border-left: 5px solid #0D9488;
+  margin-bottom: 7px;
+}
+.memo-kicker {
+  font-size: 6.7pt; text-transform: uppercase; letter-spacing: 0.09em;
+  color: #5EEAD4; font-weight: 700; margin-bottom: 1px;
+}
+.memo-title { font-size: 13.5pt; font-weight: 700; margin: 0 0 2px 0; }
+.memo-meta { font-size: 7.3pt; color: #CBD5E1; }
+.decision-box {
+  background: #F0FDFA; border: 1.2px solid #0D9488; border-left: 4px solid #0D9488;
+  border-radius: 6px; padding: 7px 11px; margin-bottom: 7px;
+}
+.decision-box .d-label {
+  font-size: 6.7pt; font-weight: 800; color: #0F766E; text-transform: uppercase;
+  letter-spacing: 0.07em; margin-bottom: 1px;
+}
+.decision-box .d-main { font-size: 9.0pt; font-weight: 700; color: #0F172A; margin-bottom: 2px; }
+.decision-box p { margin: 1.5px 0; font-size: 7.65pt; line-height: 1.3; }
+.kpi-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px;
+}
+.kpi-tile {
+  border: 1px solid #CBD5E1; border-radius: 5px; padding: 5px 7px; background: #F8FAFC;
+}
+.kpi-tile .kl { font-size: 6.2pt; text-transform: uppercase; color: #64748B; font-weight: 700; }
+.kpi-tile .kv { font-size: 10.8pt; font-weight: 800; color: #0F172A; margin: 1px 0; }
+.kpi-tile .kv.neg { color: #DC2626; }
+.kpi-tile .kv.pos { color: #059669; }
+.kpi-tile .ks { font-size: 6.3pt; color: #475569; }
+h1 { font-size: 14pt; color: #0F172A; margin: 0 0 6px 0; }
+h2 {
+  font-size: 11pt; color: #0F172A; border-bottom: 2px solid #0D9488;
+  padding-bottom: 3px; margin: 14px 0 7px 0; page-break-after: avoid;
+}
+h3 { font-size: 9.2pt; color: #1E293B; margin: 9px 0 4px 0; page-break-after: avoid; }
+.memo-page h2 { font-size: 8.8pt; margin: 6px 0 3px 0; padding-bottom: 1.5px; }
+p { margin: 3px 0 5px 0; }
+ul, ol { margin: 3px 0 6px 0; padding-left: 16px; }
+li { margin-bottom: 2.5px; }
+.evidence-item { margin-bottom: 4.5px; font-size: 7.55pt; line-height: 1.3; }
+.evidence-item b.num { color: #4338CA; }
+table {
+  width: 100%; border-collapse: collapse; margin: 4px 0 6px 0; font-size: 7.2pt;
+  page-break-inside: avoid;
+}
+th {
+  background: #0F172A; color: #F8FAFC; font-weight: 600; text-align: right;
+  padding: 4px 5px; border: 0.5px solid #0F172A;
+}
+th.left, td.left { text-align: left; }
+td {
+  padding: 3.3px 5px; border-bottom: 0.5px solid #CBD5E1; text-align: right;
+  vertical-align: top;
+}
+tr:nth-child(even) td { background: #F8FAFC; }
+tr.total-row td { background: #E2E8F0 !important; font-weight: 700; border-top: 1px solid #475569; }
+td.neg { color: #DC2626; font-weight: 600; }
+td.pos { color: #059669; font-weight: 600; }
+.note-box {
+  background: #FFFBEB; border: 1px solid #FDE68A; border-left: 3.5px solid #D97706;
+  padding: 6px 9px; border-radius: 5px; font-size: 7.6pt; color: #78350F; margin: 6px 0;
+}
+.proj-badge {
+  display: inline-block; background: #FEF3C7; color: #92400E; font-size: 6.2pt;
+  font-weight: 800; padding: 1px 4px; border-radius: 3px; border: 0.6px solid #F59E0B;
+  letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle;
+}
+.exp-badge {
+  display: inline-block; background: #EEF2FF; color: #3730A3; font-size: 6.4pt;
+  font-weight: 800; padding: 1px 5px; border-radius: 3px; border: 0.6px solid #6366F1;
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+.chart { width: 100%; max-height: 225px; object-fit: contain; margin: 5px 0 6px 0; display: block; }
+.risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 3px; }
+.risk-card {
+  border: 0.8px solid #CBD5E1; border-radius: 4px; padding: 4.5px 7px;
+  font-size: 7.05pt; background: #FFFFFF; line-height: 1.26;
+}
+.risk-card b { color: #991B1B; }
+.q-block {
+  border: 0.7px solid #CBD5E1; border-radius: 4px; padding: 4px 6px; margin-bottom: 4.5px;
+  background: #FFFFFF; page-break-inside: avoid;
+}
+.q-head { font-weight: 700; font-size: 7.4pt; color: #0F172A; margin-bottom: 2px; }
+pre.sql {
+  background: #F1F5F9; border: 0.6px solid #CBD5E1; border-radius: 3px;
+  padding: 3.5px 6px; font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 5.5pt; line-height: 1.22; overflow-x: hidden; white-space: pre-wrap;
+  margin: 2px 0 0 0; color: #1E293B;
+}
+.section-break { page-break-before: always; }
+.footer-line {
+  font-size: 6.8pt; color: #64748B; border-top: 0.6px solid #CBD5E1;
+  margin-top: 8px; padding-top: 4px; display: flex; justify-content: space-between;
+}
+.memo-page .footer-line { margin-top: 6px; }
+a { color: #0F766E; text-decoration: none; }
+code { background: #F1F5F9; padding: 0.5px 3px; border-radius: 3px; font-size: 7.2pt; }
+</style></head><body>
+<div class="memo-page standalone">
+  <div class="memo-header">
+    <div class="memo-kicker">Executive Decision Memo · One Page · Zippto Night Owl</div>
+    <h1 class="memo-title" style="color:#F8FAFC;">Are Late-Night Orders Making or Losing Money?</h1>
+    <div class="memo-meta"><b>To:</b> CFO, Zippto &nbsp;|&nbsp; <b>From:</b> Mohd Amaan Arif &nbsp;|&nbsp; <b>Date:</b> 22 Dec 2026 &nbsp;|&nbsp; <b>Period:</b> 28 Sep – 22 Nov 2026 (29,343 night orders, 896 store-nights)</div>
+  </div>
+
+  <div class="decision-box">
+    <div class="d-label">Decision</div>
+    <div class="d-main">End free night delivery and restore the ₹25 night fee in all 4 cities now. Keep Bengaluru and Mumbai at 4 night stores.</div>
+    <p><b>Phased trial for Gurugram &amp; Hyderabad:</b> Run a <b>2-week fee-only baseline</b> (all 4 cities at 4 stores) to isolate the fee effect first, then trial <b>2 night-enabled stores</b> in Gurugram and Hyderabad for <b>6 weeks</b>, comparing order trends against Bengaluru and Mumbai (unchanged at 4 stores).</p>
+    <p><b>Hard stop rule:</b> Close night delivery in a trial city if its <b>night margin after store cost is negative</b> over the 6-week trial, <b>OR</b> if 15-minute <b>on-time % falls more than 10 percentage points</b> vs baseline (~80%).</p>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi-tile">
+      <div class="kl">Night CM (Pre-Store)</div>
+      <div class="kv pos">+₹48.71/ord</div>
+      <div class="ks">Positive in all 4 cities today</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kl">Night CM (Post-Store)</div>
+      <div class="kv neg">−₹21.52/ord</div>
+      <div class="ks">−₹6.32L / 8 wks (primary)</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kl">Free-Delivery Total CM</div>
+      <div class="kv neg">−₹7.47/user</div>
+      <div class="ks">p = 0.020 (adj*: −₹10.04)</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kl">Week 8 Order Lift</div>
+      <div class="kv">−0.03%</div>
+      <div class="ks">No measurable lift (CI −7.1% to +7.5%)</div>
+    </div>
+  </div>
+
+  <h2>Three Pieces of Evidence</h2>
+  <div class="evidence-item">
+    <b class="num">1. Night delivery is variable-margin positive; low store density creates the loss.</b>
+    Even <i>without</i> restoring the ₹25 fee, every city earns positive night margin before fixed store cost: <b>Bengaluru +₹49.39</b>, <b>Mumbai +₹48.01</b>, <b>Gurugram +₹47.68</b>, <b>Hyderabad +₹49.65/order</b> (overall <b>+₹48.71</b>). Adding the ₹2,300/store-night fixed cost (₹70.23/order over 896 store-nights) turns overall night margin negative: <b>−₹21.52/order</b> primary, <b>−₹24.36</b> (−22% refund), and <b>−₹34.44</b> (−100% refund). <b>Gurugram (−₹2.65L) and Hyderabad (−₹2.64L) drive 83.8% of total night losses (−₹6.32L)</b> because they average just <b>23.4</b> and <b>22.6</b> orders/store-night vs <b>48.2</b> and <b>46.3</b> needed to break even (primary).
+  </div>
+  <div class="evidence-item">
+    <b class="num">2. Free night delivery lost money and showed no measurable lift by week 8.</b>
+    Across all 42,000 assigned users (incl. zero-order users), free delivery raised night orders <b>+14.85%</b> (0.650 → 0.747/user) but produced <b>no clear lift in new night buyers</b> (21.18% → 21.53%, p = 0.377) or <b>day orders</b> (3.42 → 3.45, p = 0.275), while cutting total contribution by <b>−₹7.47/user</b> (p = 0.020; *stratified on baseline activity <code>pre_any_order</code>: <b>−₹10.04/user</b>; adjusting for both <code>pre_any_order</code> + <code>pre_orders</code>: −₹7.06/user). Lift decayed <b>−4.26 pp/week</b> (p = 0.0022): from <b>+36.6% (W1)</b> and <b>+27.2% (W2)</b> to <b>no measurable lift in week 8 (−0.03%, 95% CI: −7.1% to +7.5%)</b>.
+  </div>
+  <div class="evidence-item">
+    <b class="num">3. Phased 4/4/2/2 projection turns night positive on primary margin — but still loses under full write-off.</b>
+    Restoring ₹25 alone keeps 4 stores profitable in Bengaluru (+₹0.75L) and near breakeven in Mumbai (−₹0.06L) — <b>no Mumbai store cut is proposed.</b> Consolidating only Gurugram &amp; Hyderabad to 2 stores projects <b>+₹1.47L / 8 wks</b> primary (+₹0.69L at −22% refund). <b>Under full (100%) refund write-off, the whole plan still loses −₹2.07L (not profitable in the worst case)</b> — much better than today’s <b>−₹10.11L</b> on the same basis, but still negative.
+  </div>
+
+  <h2>8-Week Night Contribution: Actual vs Phased Plan <span class="proj-badge">PROJECTIONS — NOT RESULTS</span></h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="left">City (Store Plan)</th>
+        <th>Today Actual<br>(Primary)</th>
+        <th>Fee-Only, 4 St<br>(PROJECTION)</th>
+        <th>Plan 4/4/2/2<br>Primary (PROJ.)</th>
+        <th>Plan 4/4/2/2<br>−22% Ref (PROJ.)</th>
+        <th>Plan 4/4/2/2<br>−100% Ref (PROJ.)</th>
+        <th>Orders Retained<br>to BE (2 St, Prim.)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class='left'><b>Bengaluru (4 → 4 st)</b></td><td class='neg'>−₹0.18L</td><td class='pos'>+₹0.75L</td><td class='pos'>+₹0.75L</td><td class='pos'>+₹0.47L</td><td class='neg'>−₹0.55L</td><td>43.6%</td></tr><tr><td class='left'><b>Mumbai (4 → 4 st)</b></td><td class='neg'>−₹0.84L</td><td class='neg'>−₹0.06L</td><td class='neg'>−₹0.06L</td><td class='neg'>−₹0.31L</td><td class='neg'>−₹1.17L</td><td>50.6%</td></tr><tr><td class='left'><b>Hyderabad (4 → 2 st trial)</b></td><td class='neg'>−₹2.64L</td><td class='neg'>−₹2.11L</td><td class='pos'>+₹0.47L</td><td class='pos'>+₹0.36L</td><td class='neg'>−₹0.01L</td><td>84.6%</td></tr><tr><td class='left'><b>Gurugram (4 → 2 st trial)</b></td><td class='neg'>−₹2.65L</td><td class='neg'>−₹2.27L</td><td class='pos'>+₹0.31L</td><td class='pos'>+₹0.17L</td><td class='neg'>−₹0.34L</td><td>89.2%</td></tr>
+      <tr class="total-row">
+        <td class="left">Total (8-Wk Run Rate)</td>
+        <td class="neg">−₹6.32L</td>
+        <td class="neg">−₹3.68L</td>
+        <td class="pos">+₹1.47L</td>
+        <td class="pos">+₹0.69L</td>
+        <td class="neg">−₹2.07L</td>
+        <td>—</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size:7pt; color:#475569; margin:-3px 0 6px 0;">
+    Fee-restored columns are <b>projections</b> scaled from each city’s <code>control</code> arm (₹25 fee, observed order rate &amp; margin/order). First 8 weeks of transition (2 wks fee-only <b>−₹0.92L</b> + 6 wks 4/4/2/2 trial <b>+₹1.10L</b>) ≈ <b>+₹0.18L</b> projected (primary). Bengaluru/Mumbai retention % shown vs 2 stores for reference only; both remain at 4 stores.
+  </p>
+
+  <img src="assets/fig4_projection_scenarios.png" class="chart" style="max-height:132px; margin:2px 0 4px 0;" alt="Actual vs Projected 8-Week Night Margin">
+
+  <h2>Risks, Limitations &amp; Guardrails</h2>
+  <div class="risk-grid">
+    <div class="risk-card">
+      <b>Store consolidation is untested:</b> Assumes cutting 4 → 2 stores retains <b>≥89.2%</b> (Gurugram) / <b>≥84.6%</b> (Hyderabad) of expected orders and keeps rider cost at ₹58/order. Longer delivery radii may lower conversion, raise rider payouts, or hurt SLA.
+    </div>
+    <div class="risk-card">
+      <b>Full refund write-off breaks the plan:</b> Under 100% refund loss, the whole 4/4/2/2 plan still loses <b>−₹2.07L</b> (Hyderabad −₹0.01L, needs 100.4%; Gurugram −₹0.34L, needs 115.1%) — better than today’s <b>−₹10.11L</b> on the same basis, but <b>not profitable</b>. Confirm actual refund recovery before week 6.
+    </div>
+    <div class="risk-card">
+      <b>Experiment scope &amp; horizon:</b> Eight weeks cannot measure multi-quarter habit formation. Both arms shared stores and riders (potential spillover/SUTVA). Experiment tested the <b>₹25 fee</b> — not whether night delivery itself should exist.
+    </div>
+    <div class="risk-card">
+      <b>SLA promise &amp; Mumbai watch:</b> Night orders promise <b>15 min</b> vs day <b>10 min</b> (do not compare on-time % directly). Mumbai stays at 4 stores as a benchmark, projecting near breakeven (−₹0.06L primary); reassess separately after the 2-week baseline.
+    </div>
+  </div>
+
+  <div class="footer-line">
+    <span>Repo: <a href="https://github.com/amaanarif755/zippto-night-owl">github.com/amaanarif755/zippto-night-owl</a></span>
+    <span>Live Dashboard: <a href="https://zippto-night-owl-amaan.streamlit.app/">zippto-night-owl-amaan.streamlit.app</a> (if asleep, click “Yes, get this app back up!”)</span>
+    <span>Page 1 of 1 (CFO Memo)</span>
+  </div>
+</div>
+</body></html>
