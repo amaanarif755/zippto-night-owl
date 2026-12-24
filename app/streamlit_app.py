@@ -75,6 +75,9 @@ st.markdown(
     .chart-title { font-size: 16px; font-weight: 600; color: #0F172A; margin: 12px 0 4px 0; line-height: 1.3; }
     .chart-caption { font-size: 13px; color: #475569; margin: -6px 0 12px 0; line-height: 1.4; }
     .body-text { font-size: 16px; color: #0F172A; line-height: 1.5; }
+    [data-testid="stTabs"] [role="tablist"] { overflow: visible !important; flex-wrap: nowrap !important; }
+    [data-testid="stTabs"] [data-baseweb="tab-list"] + div,
+    [data-testid="stTabs"] button[aria-label*="scroll" i] { display: none !important; }
     [data-testid="stMetric"] { height: 100%; }
     [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; }
     [data-testid="stMetricLabel"] p {
@@ -262,10 +265,10 @@ with tab_decision:
         help="₹2,300 per store-night spread over delivered night orders.",
     )
     dc3.metric(
-        "Free delivery per user",
+        "Free delivery: margin per user",
         format_inr_indian(float(itt_idx.loc["total_cm_primary", "diff"]), 2, plus=True),
         border=True,
-        help="Before store cost and refunds, across all 42,000 assigned users (p = 0.0204).",
+        help="Difference in total margin per assigned user, before store cost and refunds, across all 42,000 assigned users (p = 0.0204).",
     )
     dc4.metric(
         "Week 8 order lift",
@@ -293,8 +296,8 @@ with tab_decision:
         st.markdown("**What we should do** &nbsp;<span class='proj-pill'>PROJECTION</span>", unsafe_allow_html=True)
         st.markdown(
             "1. **Restore the ₹25 night fee** in all 4 cities now.\n"
-            "2. **Keep Bengaluru and Mumbai at 4 stores** for a 2-week fee-only baseline.\n"
-            "3. **Trial 2 night stores** in Gurugram and Hyderabad for 6 weeks.\n\n"
+            "2. **Run a 2-week fee-only baseline** with every city at 4 stores.\n"
+            "3. **Then trial 2 night stores** in Gurugram and Hyderabad for 6 weeks. Bengaluru and Mumbai stay at 4.\n\n"
             f"Expected 8-week run rate: **+₹{plan_prim_l:.2f} lakh** (primary), "
             f"**+₹{plan_r22_l:.2f} lakh** (22% refund), and **−₹{abs(plan_full_l):.2f} lakh** at full refund write-off "
             f"(vs −₹{abs(today_full_l):.2f} lakh today on the same basis)."

@@ -203,7 +203,12 @@ def make_margin_by_city(df: pd.DataFrame, scenario: str, height: int = 330) -> t
         ds = cb[cb["hour_band"] == "day"].sort_values("cm_post_store")
         d_neg = int((ds["cm_post_store"] < 0).sum())
         if d_neg == 0:
-            parts.append(f"earns {format_inr_indian(ds.iloc[0]['cm_post_store'], 0, plus=True)}+ by day" if "night" in bands else f"Every city earns {format_inr_indian(ds.iloc[0]['cm_post_store'], 0, plus=True)}+ by day")
+            day_min_txt = format_inr_indian(float(ds.iloc[0]["cm_post_store"]), 2, plus=True)
+            parts.append(
+                f"earns at least {day_min_txt} by day"
+                if "night" in bands
+                else f"Every city earns at least {day_min_txt} by day"
+            )
         else:
             parts.append(f"{d_neg} of {len(ds)} cities lose money by day")
     title = " and ".join(parts) if len(parts) == 2 and "earns" in parts[1] else "; ".join(parts)
@@ -288,7 +293,8 @@ def make_hourly_margin_chart(df: pd.DataFrame, scenario: str, height: int = 285)
         d_neg = int((d_hr["cm_post_store"] < 0).sum())
         d_tot = len(d_hr)
         if d_neg == 0:
-            parts.append(f"all {d_tot} day hours earn {format_inr_indian(float(d_hr['cm_post_store'].min()), 0, plus=True)} or more")
+            day_min_hr = format_inr_indian(float(d_hr["cm_post_store"].min()), 2, plus=True)
+            parts.append(f"all {d_tot} day hours earn at least {day_min_hr}")
         else:
             parts.append(f"{d_neg} of {d_tot} day hours lose money")
     title = "Margin by hour: " + "; ".join(parts)

@@ -296,7 +296,28 @@ def test_stage1_fixes_and_stage2_decision_charts(orders_df):
     }
     assert all(v > 0 for v in by_name["Day (04–24)"].values())
     assert "loses money at night" in title_c.lower()
-    assert "day" in title_c.lower()
+    assert "at least +₹96.98 by day" in title_c
+
+    # 1b. Filtered slices also show exact 2-decimal minimums (never rounded up)
+    from app.charts import make_hourly_margin_chart
+
+    _, title_hr_all, _ = make_hourly_margin_chart(post, "primary")
+    assert "at least +₹89.63" in title_hr_all
+    assert "₹90 or more" not in title_hr_all
+
+    blr_ctrl = post[(post["city"] == "Bengaluru") & (post["experiment_group"] == "control")]
+    _, title_c_sub, _ = make_margin_by_city(blr_ctrl, "primary")
+    blr_ctrl_day_min = float(
+        summarize_by_group(blr_ctrl[blr_ctrl["hour_band"] == "day"], ["city"], scenario="primary")["cm_post_store"].min()
+    )
+    assert f"at least {format_inr_indian(blr_ctrl_day_min, 2, plus=True)} by day" in title_c_sub
+    assert "positive at night" in title_c_sub.lower()
+
+    _, title_hr_sub, _ = make_hourly_margin_chart(blr_ctrl, "primary")
+    blr_ctrl_hr_min = float(
+        summarize_by_group(blr_ctrl[blr_ctrl["hour_band"] == "day"], ["order_hour"], scenario="primary")["cm_post_store"].min()
+    )
+    assert f"at least {format_inr_indian(blr_ctrl_hr_min, 2, plus=True)}" in title_hr_sub
 
     # 2. Waterfall labels show 1 decimal; Day caption exact wording
     fig_n, _, _ = make_margin_bridge(post, "night", "primary")
@@ -314,7 +335,16 @@ def test_stage1_fixes_and_stage2_decision_charts(orders_df):
     dec_map = {m.label: m.value for m in at.metric}
     assert dec_map["Margin before store cost"] == "+₹48.71"
     assert dec_map["Store cost per order"] == "₹70.23"
-    assert dec_map["Free delivery per user"] == "−₹7.47"
+    assert dec_map["Free delivery: margin per user"] == "−₹7.47"
     assert dec_map["Week 8 order lift"] == "-0.03%"
+    # Verify help text explicitly says before store cost and refunds
+    fd_metric = next(m for m in at.metric if m.label == "Free delivery: margin per user")
+    assert "before store cost and refunds" in (fd_metric.help or "").lower()
+    # Verify "What we should do" steps match approved wording
+    all_md = "\n".join(el.value for el in at.markdown)
+    assert "Restore the ₹25 night fee" in all_md
+    assert "Run a 2-week fee-only baseline" in all_md
+    assert "every city at 4 stores" in all_md
+    assert "Bengaluru and Mumbai stay at 4." in all_md
 
 
