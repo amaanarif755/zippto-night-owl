@@ -916,6 +916,7 @@ def build_all() -> None:
 </div>
 
 {"" if not f.get("bonus_4a") else (lambda b: f"""
+<div style="break-inside:avoid;page-break-inside:avoid;margin-top:8px;">
 <h2>8. Bonus 4A: Do Night Users Order More During the Day?</h2>
 <p style="font-size:7.6pt;margin:2px 0 4px 0;"><b>Short answer: No clear evidence of a daytime spillover.</b> Both the randomised experiment (causal) and the matched comparison (observational) give 95% confidence intervals crossing zero.</p>
 <table>
@@ -928,6 +929,7 @@ def build_all() -> None:
   </tbody>
 </table>
 <p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on {b['universe']['strata_matched']} of {b['universe']['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata ({b['universe']['night_match_rate_pct']:.2f}% of night users matched). Bootstrap 95% CI on matched DiD: [{b['matched_did_att']['boot_ci_low']:+.4f}, {b['matched_did_att']['boot_ci_high']:+.4f}]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): {b['matched_did_att']['pre_trend_check']['diff']:+.4f} (95% CI: [{b['matched_did_att']['pre_trend_check']['ci_low']:+.4f}, {b['matched_did_att']['pre_trend_check']['ci_high']:+.4f}], p = {fmt_p(b['matched_did_att']['pre_trend_check']['p_value'])}). <b>Observational caveat:</b> {esc(b['caveat'])}</p>
+</div>
 """)(f["bonus_4a"])}
 
 <h2>Appendix — Reproducibility &amp; Links</h2>
