@@ -276,3 +276,45 @@ def test_stage1_five_tabs_no_sidebar_and_line_by_line_margin(orders_df):
     assert bd.iloc[-1]["Amount"] == format_inr_indian(one_night["cm_after_store_primary"], 2, plus=True)
     assert "No city is selected" in explain_empty_filter([], "All", "All", (9, 16))
 
+
+def test_stage1_fixes_and_stage2_decision_charts(orders_df):
+    """Verify separate night/day city bars, 1-decimal waterfall, Day caption, and combined label."""
+    from streamlit.testing.v1 import AppTest
+    from app.charts import make_margin_bridge, make_margin_by_city
+
+    post = orders_df[orders_df["is_since_launch"]]
+
+    # 1. Margin by city separates night and day with exact night values
+    fig_c, title_c, _ = make_margin_by_city(post, "primary")
+    assert len(fig_c.data) == 2
+    by_name = {tr.name: dict(zip(tr.y, [round(float(v), 2) for v in tr.x])) for tr in fig_c.data}
+    assert by_name["Night (00–04)"] == {
+        "Bengaluru": -1.77,
+        "Mumbai": -9.41,
+        "Gurugram": -50.65,
+        "Hyderabad": -52.14,
+    }
+    assert all(v > 0 for v in by_name["Day (04–24)"].values())
+    assert "loses money at night" in title_c.lower()
+    assert "day" in title_c.lower()
+
+    # 2. Waterfall labels show 1 decimal; Day caption exact wording
+    fig_n, _, _ = make_margin_bridge(post, "night", "primary")
+    assert list(fig_n.data[0].text) == ["+₹102.1", "+₹11.6", "−₹58.0", "−₹7.0", "−₹70.2", "−₹21.5"]
+    _, _, cap_d = make_margin_bridge(post, "day", "primary")
+    assert cap_d.startswith("Day orders carry no night store cost.")
+
+    # 3. Default All hour band labels margin card "Margin per order (night and day combined)"
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at.run()
+    assert len(at.exception) == 0
+    labels = [m.label for m in at.metric]
+    assert "Margin per order (night and day combined)" in labels
+    # Decision tab cards + values
+    dec_map = {m.label: m.value for m in at.metric}
+    assert dec_map["Margin before store cost"] == "+₹48.71"
+    assert dec_map["Store cost per order"] == "₹70.23"
+    assert dec_map["Free delivery per user"] == "−₹7.47"
+    assert dec_map["Week 8 order lift"] == "-0.03%"
+
+
