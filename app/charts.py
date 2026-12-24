@@ -113,7 +113,7 @@ def make_margin_bridge(df: pd.DataFrame, band: str, scenario: str, height: int =
             measure=measures,
             x=labels,
             y=vals,
-            text=[f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.0f}" for v in vals],
+            text=[f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.1f}" for v in vals],
             textposition="outside",
             textfont=dict(size=12, color=C_TEXT),
             increasing={"marker": {"color": C_GAIN}},
@@ -125,8 +125,8 @@ def make_margin_bridge(df: pd.DataFrame, band: str, scenario: str, height: int =
     )
     fig.add_hline(y=0, line_color=C_TEXT, line_width=1)
     apply_chart_theme(fig, y_title="₹ per order", height=height, show_legend=False)
-    y_lo = min(-40.0, total_cm - 26.0, store - 20.0) if total_cm < 0 else -12.0
-    y_hi = max(gm_goods + fee + 30.0, 140.0)
+    y_lo = min(-45.0, total_cm - 28.0, store - 22.0) if total_cm < 0 else -12.0
+    y_hi = max(gm_goods + fee + 34.0, 142.0)
     fig.update_yaxes(range=[y_lo, y_hi])
 
     label = band.title()
@@ -137,6 +137,8 @@ def make_margin_bridge(df: pd.DataFrame, band: str, scenario: str, height: int =
             f"Each night order leaves {format_inr_indian(pre_store, 2, plus=True)} before store cost, "
             f"minus {format_inr_indian(abs(store), 2)} store share = {format_inr_indian(total_cm, 2, plus=True)} per order."
         )
+    elif band == "day":
+        caption = f"Day orders carry no night store cost. Net margin is {format_inr_indian(total_cm, 2, plus=True)} per order."
     else:
         caption = (
             f"Each {band} order leaves {format_inr_indian(pre_store, 2, plus=True)} before store cost "
@@ -145,41 +147,70 @@ def make_margin_bridge(df: pd.DataFrame, band: str, scenario: str, height: int =
     return fig, title, caption
 
 
-def make_margin_by_city(df: pd.DataFrame, scenario: str, height: int = 310) -> tuple[go.Figure, str, str]:
-    """Horizontal bar chart of margin per order by city (starts at zero)."""
-    ct = summarize_by_group(df, ["city"], scenario=scenario).sort_values("cm_post_store", ascending=True)
-    colors = [C_GAIN if v >= 0 else C_LOSS for v in ct["cm_post_store"]]
-    fig = go.Figure(
-        go.Bar(
-            x=ct["cm_post_store"],
-            y=ct["city"],
-            orientation="h",
-            marker_color=colors,
-            text=[format_inr_indian(v, 2, plus=True) for v in ct["cm_post_store"]],
-            textposition="outside",
-            textfont=dict(size=12, color=C_TEXT),
-            hovertemplate="<b>%{y}</b><br>Margin per order: ₹%{x:.2f}<extra></extra>",
-        )
+def make_margin_by_city(df: pd.DataFrame, scenario: str, height: int = 330) -> tuple[go.Figure, str, str]:
+    """Grouped horizontal bars showing night and day separately per city (starts at zero)."""
+    cb = summarize_by_group(df, ["city", "hour_band"], scenario=scenario)
+    bands = [b for b in ("night", "day") if b in cb["hour_band"].unique()]
+    # Order cities by night margin ascending (or day margin if night absent)
+    sort_band = "night" if "night" in bands else bands[0]
+    city_order = (
+        cb[cb["hour_band"] == sort_band]
+        .sort_values("cm_post_store", ascending=True)["city"]
+        .tolist()
     )
-    fig.add_vline(x=0, line_color=C_TEXT, line_width=1)
-    x_min = min(0.0, float(ct["cm_post_store"].min()) - 28.0)
-    x_max = max(0.0, float(ct["cm_post_store"].max()) + 28.0)
-    apply_chart_theme(fig, y_title="", x_title="Margin per order (₹)", height=height, show_legend=False)
-    fig.update_xaxes(range=[x_min, x_max], showgrid=True, gridcolor=C_GRID)
-    fig.update_yaxes(showgrid=False)
+    # Include any city present only in the other band
+    for c in sorted(cb["city"].unique()):
+        if c not in city_order:
+            city_order.append(c)
 
-    worst = ct.iloc[0]
-    best = ct.iloc[-1]
-    if best["cm_post_store"] < 0:
-        title = f"Every city loses money per order; {worst['city']} is lowest"
-    elif worst["cm_post_store"] < 0:
-        title = f"{worst['city']} loses {format_inr_indian(abs(worst['cm_post_store']), 2)} per order; {best['city']} leads"
-    else:
-        title = f"Every city is positive; {best['city']} earns the most per order"
+    fig = go.Figure()
+    for band, color, lbl in [("night", C_NIGHT, "Night (00–04)"), ("day", C_DAY, "Day (04–24)")]:
+        if band not in bands:
+            continue
+        sub = cb[cb["hour_band"] == band].set_index("city").reindex(city_order).reset_index()
+        fig.add_trace(
+            go.Bar(
+                x=sub["cm_post_store"],
+                y=sub["city"],
+                orientation="h",
+                name=lbl,
+                marker_color=color,
+                text=["" if pd.isna(v) else format_inr_indian(v, 2, plus=True) for v in sub["cm_post_store"]],
+                textposition="outside",
+                textfont=dict(size=12, color=C_TEXT),
+                hovertemplate="<b>%{y} · " + lbl + "</b><br>Margin per order: ₹%{x:.2f}<extra></extra>",
+            )
+        )
+    fig.add_vline(x=0, line_color=C_TEXT, line_width=1)
+    x_min = min(0.0, float(cb["cm_post_store"].min()) - 38.0)
+    x_max = max(0.0, float(cb["cm_post_store"].max()) + 38.0)
+    apply_chart_theme(fig, y_title="", x_title="Margin per order (₹)", height=height, show_legend=(len(bands) > 1))
+    fig.update_layout(barmode="group")
+    fig.update_xaxes(range=[x_min, x_max], showgrid=True, gridcolor=C_GRID)
+    fig.update_yaxes(categoryorder="array", categoryarray=city_order, showgrid=False)
+
+    parts = []
+    if "night" in bands:
+        ns = cb[cb["hour_band"] == "night"].sort_values("cm_post_store")
+        n_neg = int((ns["cm_post_store"] < 0).sum())
+        if n_neg == len(ns):
+            parts.append(f"Every city loses money at night ({ns.iloc[0]['city']} worst at {format_inr_indian(ns.iloc[0]['cm_post_store'], 2)})")
+        elif n_neg == 0:
+            parts.append(f"Every city is positive at night ({ns.iloc[-1]['city']} leads at {format_inr_indian(ns.iloc[-1]['cm_post_store'], 2, plus=True)})")
+        else:
+            parts.append(f"{n_neg} of {len(ns)} cities lose money at night")
+    if "day" in bands:
+        ds = cb[cb["hour_band"] == "day"].sort_values("cm_post_store")
+        d_neg = int((ds["cm_post_store"] < 0).sum())
+        if d_neg == 0:
+            parts.append(f"earns {format_inr_indian(ds.iloc[0]['cm_post_store'], 0, plus=True)}+ by day" if "night" in bands else f"Every city earns {format_inr_indian(ds.iloc[0]['cm_post_store'], 0, plus=True)}+ by day")
+        else:
+            parts.append(f"{d_neg} of {len(ds)} cities lose money by day")
+    title = " and ".join(parts) if len(parts) == 2 and "earns" in parts[1] else "; ".join(parts)
     caption = (
-        f"Range across {len(ct)} cities in this selection: "
-        f"{worst['city']} {format_inr_indian(worst['cm_post_store'], 2, plus=True)} to "
-        f"{best['city']} {format_inr_indian(best['cm_post_store'], 2, plus=True)} per order."
+        "Night and day are shown as separate bars so profitable day orders do not mask night losses."
+        if len(bands) == 2
+        else f"Showing {bands[0]} orders only; bars left of zero are losses and bars right of zero are gains."
     )
     return fig, title, caption
 
@@ -340,16 +371,27 @@ def make_weekly_lift_chart(wk: pd.DataFrame, height: int = 320) -> tuple[go.Figu
 
 
 def make_store_density_chart(be_df: pd.DataFrame, height: int = 430) -> tuple[go.Figure, str, str]:
-    """Night orders per store-night in night colour with break-even marker per store."""
-    ordered = be_df.sort_values(["city", "actual_ord_per_sn"], ascending=[True, True]).copy()
+    """Night orders per store-night grouped by city, with break-even marker & gap labelled once per city."""
+    city_avg = (
+        be_df.groupby("city", as_index=False)
+        .agg(avg_act=("actual_ord_per_sn", "mean"), be=("breakeven_ord_per_sn", "mean"))
+        .sort_values("avg_act", ascending=True)
+    )
+    city_order = city_avg["city"].tolist()
+    ordered_parts = []
+    for c in city_order:
+        part = be_df[be_df["city"] == c].sort_values("actual_ord_per_sn", ascending=True)
+        ordered_parts.append(part)
+    ordered = pd.concat(ordered_parts, ignore_index=True)
     ordered["label"] = ordered["store_id"] + " · " + ordered["city"].str[:3]
+
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             x=ordered["actual_ord_per_sn"],
             y=ordered["label"],
             orientation="h",
-            name="Actual orders per store-night",
+            name="Actual orders / store-night",
             marker_color=C_NIGHT,
             text=[f"{v:.1f}" for v in ordered["actual_ord_per_sn"]],
             textposition="inside",
@@ -368,9 +410,26 @@ def make_store_density_chart(be_df: pd.DataFrame, height: int = 430) -> tuple[go
             hovertemplate="<b>%{y}</b><br>Break-even: %{x:.1f} per store-night<extra></extra>",
         )
     )
+    # Add gap label ONCE per city (anchored on the right of each city's top store bar)
+    max_x = max(float(ordered["breakeven_ord_per_sn"].max()), float(ordered["actual_ord_per_sn"].max()))
+    for _, cr in city_avg.iterrows():
+        c_rows = ordered[ordered["city"] == cr["city"]]
+        mid_label = c_rows.iloc[len(c_rows) // 2]["label"]
+        gap = float(cr["avg_act"] - cr["be"])
+        fig.add_annotation(
+            x=max_x + 2.5,
+            y=mid_label,
+            text=f"<b>{cr['city']}</b><br>gap {gap:+.1f}/night",
+            showarrow=False,
+            xanchor="left",
+            align="left",
+            font=dict(size=12, color=C_TEXT),
+        )
+
     apply_chart_theme(fig, y_title="", x_title="Delivered orders per store-night", height=height, show_legend=True)
-    fig.update_xaxes(range=[0, max(float(ordered["breakeven_ord_per_sn"].max()), float(ordered["actual_ord_per_sn"].max())) + 10], showgrid=True)
+    fig.update_xaxes(range=[0, max_x + 24], showgrid=True)
     fig.update_yaxes(categoryorder="array", categoryarray=ordered["label"].tolist(), showgrid=False)
-    title = "All 16 stores sit below break-even; Gurugram and Hyderabad are furthest away"
-    caption = "Indigo bars show actual orders per store-night; black diamonds mark each city's break-even target."
+    n_below = int((ordered["actual_ord_per_sn"] < ordered["breakeven_ord_per_sn"]).sum())
+    title = f"All {len(ordered)} stores are below break-even; Gurugram and Hyderabad are furthest away" if n_below == len(ordered) else f"{n_below} of {len(ordered)} stores sit below break-even"
+    caption = "All 16 night-enabled stores fall short of break-even (black diamonds). Gap labels show each city's average shortfall per store-night."
     return fig, title, caption

@@ -78,15 +78,31 @@ st.markdown(
     [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; }
     [data-testid="stMetricLabel"] p { font-size: 13px !important; color: #475569 !important; }
     [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
-    /* Responsive KPI wrapping inside Streamlit horizontal blocks */
+    /* Responsive 2-per-row metric cards on phones (390px) */
     @media (max-width: 900px) {
         .block-container { padding-left: 16px; padding-right: 16px; }
     }
     @media (max-width: 600px) {
-        .block-container { padding-top: 3rem; padding-left: 12px; padding-right: 12px; }
+        .block-container { padding-top: 2.9rem; padding-left: 12px; padding-right: 12px; }
         .app-title { font-size: 24px; }
         .chart-title { font-size: 15px; }
-        [data-testid="stMetricValue"] { font-size: 20px !important; }
+        [data-testid="stMetricValue"] { font-size: 19px !important; }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"] {
+            width: 100% !important;
+            min-width: 0 !important;
+            flex: unset !important;
+        }
+    }
+    .dec-headline { font-size: 22px; font-weight: 700; color: #0F172A; line-height: 1.25; margin: 4px 0 4px 0; }
+    .dec-sub { font-size: 16px; color: #B91C1C; font-weight: 600; margin: 0 0 12px 0; }
+    .proj-pill {
+        display: inline-block; background: #FEF3C7; color: #92400E; font-size: 12px;
+        font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #B45309;
     }
     </style>
     """,
@@ -197,57 +213,104 @@ wk_df = refs["m4_wk"]
 wk8 = wk_df[wk_df["post_week_num"] == 8].iloc[0]
 
 # ===========================================================================
-# TAB 1: DECISION (preserved verified content; full Stage 2 polish comes next)
+# TAB 1: DECISION (Stage 2 — 30-second executive page)
 # ===========================================================================
 with tab_decision:
+    # Compute plan run-rate projections strictly from committed simulator data
+    plan_st = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
+    full_ret = {c: 1.0 for c in plan_st}
+    plan_prim_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "none")["net_result_lakh"].sum())
+    plan_r22_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "22%")["net_result_lakh"].sum())
+    plan_full_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "full")["net_result_lakh"].sum())
+    today_full_l = float(compute_kpis(post_all[post_all["is_night"]], scenario="ref100")["total_cm_after_store"] / 1e5)
+
+    # 1. Headline (<= 2 lines) + supporting line
     st.markdown(
-        f"<div class='section-head'>Night delivery lost {format_inr_compact(abs(night_all['total_cm_after_store']))} "
+        f"<div class='dec-headline'>Night delivery lost {format_inr_compact(abs(night_all['total_cm_after_store']))} "
         f"in 8 weeks. End free night delivery.</div>"
-        f"<div class='app-sub'>{format_inr_indian(night_all['cm_after_store_per_order'], 2)} per night order "
-        f"across {night_all['orders']:,} delivered night orders and 896 store-nights.</div>",
+        f"<div class='dec-sub'>{format_inr_indian(night_all['cm_after_store_per_order'], 2)} per night order "
+        f"({night_all['orders']:,} orders across 896 store-nights)</div>",
         unsafe_allow_html=True,
     )
-    dc1, dc2, dc3, dc4 = st.columns(4)
-    dc1.metric("Margin before store cost", format_inr_indian(night_all["cm_before_store_per_order"], 2, plus=True), border=True, help="Goods margin plus fee minus rider and packaging.")
-    dc2.metric("Store cost per order", format_inr_indian(night_all["avg_store_cost"], 2), border=True, help="₹2,300 per store-night spread over delivered night orders.")
-    dc3.metric("Free delivery per user", format_inr_indian(float(itt_idx.loc["total_cm_primary", "diff"]), 2, plus=True), border=True, help="Before store cost and refunds, across all 42,000 assigned users.")
-    dc4.metric("Week 8 order lift", f"{wk8['lift_pct']:+.2f}%", border=True, help="No measurable lift; likely range (95%): −7.1% to +7.5%.")
 
+    # 2. Four headline metric cards (visible above the fold at 1440x900)
+    dc1, dc2, dc3, dc4 = st.columns(4)
+    dc1.metric(
+        "Margin before store cost",
+        format_inr_indian(night_all["cm_before_store_per_order"], 2, plus=True),
+        border=True,
+        help="22% of goods minus discount, plus fee, minus rider and packaging. Positive in all 4 cities.",
+    )
+    dc2.metric(
+        "Store cost per order",
+        format_inr_indian(night_all["avg_store_cost"], 2),
+        border=True,
+        help="₹2,300 per store-night spread over delivered night orders.",
+    )
+    dc3.metric(
+        "Free delivery per user",
+        format_inr_indian(float(itt_idx.loc["total_cm_primary", "diff"]), 2, plus=True),
+        border=True,
+        help="Before store cost and refunds, across all 42,000 assigned users (p = 0.0204).",
+    )
+    dc4.metric(
+        "Week 8 order lift",
+        f"{wk8['lift_pct']:+.2f}%",
+        border=True,
+        help=f"No measurable lift. Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%.",
+    )
+
+    # 3. Margin bridge and weekly lift side by side (stacked on phone)
     c1, c2 = st.columns(2)
     with c1:
-        fig_w, t_w, cap_w = make_margin_bridge(post_all, "night", "primary", height=320)
+        fig_w, t_w, cap_w = make_margin_bridge(post_all, "night", "primary", height=300)
         render_chart(fig_w, t_w, cap_w, key="dec_bridge_night")
     with c2:
-        fig_l, t_l, cap_l = make_weekly_lift_chart(wk_df, height=320)
+        fig_l, t_l, cap_l = make_weekly_lift_chart(wk_df, height=300)
         render_chart(fig_l, t_l, cap_l, key="dec_weekly_lift")
 
+    # 4. Store density grouped by city (night colour, break-even marker, gap once per city)
     be_df = store_night_breakeven_df(store_nights_all, refs["m2_city_hb"], scenario="primary")
-    fig_s, t_s, cap_s = make_store_density_chart(be_df, height=420)
+    fig_s, t_s, cap_s = make_store_density_chart(be_df, height=450)
     render_chart(fig_s, t_s, cap_s, key="dec_store_density")
 
+    # 5. What we should do (PROJECTION)
+    with st.container(border=True):
+        st.markdown("**What we should do** &nbsp;<span class='proj-pill'>PROJECTION</span>", unsafe_allow_html=True)
+        st.markdown(
+            "1. **Restore the ₹25 night fee** in all 4 cities now.\n"
+            "2. **Keep Bengaluru and Mumbai at 4 stores** for a 2-week fee-only baseline.\n"
+            "3. **Trial 2 night stores** in Gurugram and Hyderabad for 6 weeks.\n\n"
+            f"Expected 8-week run rate: **+₹{plan_prim_l:.2f} lakh** (primary), "
+            f"**+₹{plan_r22_l:.2f} lakh** (22% refund), and **−₹{abs(plan_full_l):.2f} lakh** at full refund write-off "
+            f"(vs −₹{abs(today_full_l):.2f} lakh today on the same basis)."
+        )
+
+    # 6. When to stop & What we do not know
     p1, p2 = st.columns(2)
     with p1:
         with st.container(border=True):
-            st.markdown("**What we should do (PROJECTION)**")
+            st.markdown("**When to stop**")
             st.markdown(
-                "1. Restore the ₹25 night fee in all 4 cities now.\n"
-                "2. Keep Bengaluru and Mumbai at 4 stores for a 2-week fee-only baseline.\n"
-                "3. Trial 2 night stores in Gurugram and Hyderabad for 6 weeks.\n\n"
-                "Expected 8-week run rate: **+₹1.47 lakh** primary, **+₹0.69 lakh** (22% refund), **−₹2.07 lakh** (full refund write-off)."
+                "- Close a trial city if night margin after store cost stays negative over 6 weeks.\n"
+                "- Or if 15-minute on-time delivery drops more than 10 points below that city's 2-week fee-only period.\n"
+                "- Uses the primary margin formula unless Finance confirms a different refund cost."
             )
     with p2:
         with st.container(border=True):
-            st.markdown("**When to stop**")
+            st.markdown("**What we do not know**")
             st.markdown(
-                "Close night delivery in a trial city if its night margin after store cost is negative over the 6 weeks, "
-                "or if 15-minute on-time delivery falls more than 10 points below that city's 2-week fee-only period. "
-                "Uses the primary formula unless Finance confirms a different refund cost."
+                "- Which 2 stores to keep in Gurugram and Hyderabad (we lack store location and distance data).\n"
+                "- How many orders and rider costs survive after cutting stores (untested).\n"
+                "- Whether 8 weeks is long enough to see lasting customer habit."
             )
-    dl1, dl2, _ = st.columns([1.2, 1.2, 2.6])
+
+    # 7. Download buttons
+    dl1, dl2, _ = st.columns([1.2, 1.4, 2.4])
     if refs["memo_pdf"]:
-        dl1.download_button("Download memo (PDF)", data=refs["memo_pdf"], file_name="zippto_cfo_memo.pdf", mime="application/pdf", type="primary", width="stretch")
+        dl1.download_button("Download memo", data=refs["memo_pdf"], file_name="zippto_cfo_memo.pdf", mime="application/pdf", type="primary", width="stretch")
     if refs["report_pdf"]:
-        dl2.download_button("Download full report (PDF)", data=refs["report_pdf"], file_name="zippto_night_owl_report.pdf", mime="application/pdf", width="stretch")
+        dl2.download_button("Download full report", data=refs["report_pdf"], file_name="zippto_night_owl_report.pdf", mime="application/pdf", width="stretch")
 
 
 # ===========================================================================
@@ -363,8 +426,9 @@ with tab_dashboard:
             border=True,
             help="Gross GMV divided by delivered orders.",
         )
+        margin_lbl = "Margin per order (night and day combined)" if sel_band == "All" else "Margin per order"
         m_cols[3].metric(
-            "Margin per order",
+            margin_lbl,
             format_inr_indian(k["cm_after_store_per_order"], 2, plus=True),
             border=True,
             help="22% of (GMV minus discount) plus fee, minus rider, packaging, refund adjustment, and store-night share.",
