@@ -76,7 +76,6 @@ st.markdown(
     .chart-caption { font-size: 13px; color: #475569; margin: -6px 0 12px 0; line-height: 1.4; }
     .body-text { font-size: 16px; color: #0F172A; line-height: 1.5; }
     [data-testid="stTabs"] [role="tablist"] { overflow: visible !important; flex-wrap: nowrap !important; }
-    [data-testid="stTabs"] [data-baseweb="tab-list"] + div,
     [data-testid="stTabs"] button[aria-label*="scroll" i] { display: none !important; }
     [data-testid="stMetric"] { height: 100%; }
     [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; }
