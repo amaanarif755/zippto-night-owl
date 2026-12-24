@@ -11,11 +11,13 @@ if str(ROOT) not in sys.path:
 
 from app.metrics import (  # noqa: E402
     compute_kpis,
+    explain_empty_filter,
     filter_orders,
     format_inr_compact,
     format_inr_indian,
     load_dashboard_orders,
     load_store_nights,
+    order_margin_breakdown,
     store_night_breakeven_df,
     summarize_by_group,
     weekday_hour_matrix,
@@ -225,22 +227,124 @@ def test_phase2_heatmap_and_store_breakeven_helpers(orders_df):
 
 
 def test_phase2_empty_filter_state_no_crash():
-    """Selecting Pre-Launch (W1-W8) + Night must show friendly empty message with 0 exceptions."""
+    """Selecting weeks 1-8 + Night in the Dashboard filter bar must explain why with 0 exceptions."""
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
     at.run()
-    at.sidebar.radio[0].set_value("Pre-Launch (W1–W8)")
-    at.sidebar.multiselect[1].set_value(["night"])
+    # Set weeks slider to pre-launch (1, 8) and hour band to Night (no sidebar in Stage 1)
+    at.slider(key="flt_weeks").set_value((1, 8))
+    at.segmented_control(key="flt_band").set_value("Night")
     at.run()
     assert len(at.exception) == 0, f"Empty filter state crashed: {at.exception}"
-    assert any("No delivered orders match" in info.value for info in at.info)
+    assert any("week 9" in info.value.lower() for info in at.info)
 
 
 def test_phase2_single_colour_system_and_no_pie_or_dual_axis():
-    txt = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    txt = (ROOT / "app" / "charts.py").read_text(encoding="utf-8")
     for hex_c in ("#3730A3", "#B45309", "#0F766E", "#B91C1C", "#64748B"):
         assert hex_c in txt
     assert "go.Pie" not in txt and "px.pie" not in txt
     assert "overlaying=" not in txt, "No dual-axis charts allowed"
+
+
+def test_stage1_five_tabs_no_sidebar_and_line_by_line_margin(orders_df):
+    from streamlit.testing.v1 import AppTest
+
+    app_src = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    assert "st.sidebar" not in app_src, "Sidebar must be removed in Stage 1"
+
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at.run()
+    assert len(at.exception) == 0
+    assert [t.label for t in at.tabs] == [
+        "Decision", "Dashboard", "Experiment", "Simulator", "Answers and data"
+    ]
+
+    # Verify Night filter produces exact 29,343 orders and -₹21.52 margin per order
+    at.segmented_control(key="flt_band").set_value("Night")
+    at.run()
+    assert len(at.exception) == 0
+    metric_map = {m.label: m.value for m in at.metric}
+    assert metric_map["Orders"] == "29,343"
+    assert metric_map["Margin per order"] == "−₹21.52"
+
+    # Line-by-line order margin helper reconciles with order CM
+    one_night = orders_df[orders_df["is_since_launch"] & orders_df["is_night"]].iloc[0]
+    bd = order_margin_breakdown(one_night, scenario="primary")
+    assert bd.iloc[-1]["Line item"] == "Margin per order"
+    assert bd.iloc[-1]["Amount"] == format_inr_indian(one_night["cm_after_store_primary"], 2, plus=True)
+    assert "No city is selected" in explain_empty_filter([], "All", "All", (9, 16))
+
+
+def test_stage1_fixes_and_stage2_decision_charts(orders_df):
+    """Verify separate night/day city bars, 1-decimal waterfall, Day caption, and combined label."""
+    from streamlit.testing.v1 import AppTest
+    from app.charts import make_margin_bridge, make_margin_by_city
+
+    post = orders_df[orders_df["is_since_launch"]]
+
+    # 1. Margin by city separates night and day with exact night values
+    fig_c, title_c, _ = make_margin_by_city(post, "primary")
+    assert len(fig_c.data) == 2
+    by_name = {tr.name: dict(zip(tr.y, [round(float(v), 2) for v in tr.x])) for tr in fig_c.data}
+    assert by_name["Night (00–04)"] == {
+        "Bengaluru": -1.77,
+        "Mumbai": -9.41,
+        "Gurugram": -50.65,
+        "Hyderabad": -52.14,
+    }
+    assert all(v > 0 for v in by_name["Day (04–24)"].values())
+    assert "loses money at night" in title_c.lower()
+    assert "at least +₹96.98 by day" in title_c
+
+    # 1b. Filtered slices also show exact 2-decimal minimums (never rounded up)
+    from app.charts import make_hourly_margin_chart
+
+    _, title_hr_all, _ = make_hourly_margin_chart(post, "primary")
+    assert "at least +₹89.63" in title_hr_all
+    assert "₹90 or more" not in title_hr_all
+
+    blr_ctrl = post[(post["city"] == "Bengaluru") & (post["experiment_group"] == "control")]
+    _, title_c_sub, _ = make_margin_by_city(blr_ctrl, "primary")
+    blr_ctrl_day_min = float(
+        summarize_by_group(blr_ctrl[blr_ctrl["hour_band"] == "day"], ["city"], scenario="primary")["cm_post_store"].min()
+    )
+    assert f"at least {format_inr_indian(blr_ctrl_day_min, 2, plus=True)} by day" in title_c_sub
+    assert "positive at night" in title_c_sub.lower()
+
+    _, title_hr_sub, _ = make_hourly_margin_chart(blr_ctrl, "primary")
+    blr_ctrl_hr_min = float(
+        summarize_by_group(blr_ctrl[blr_ctrl["hour_band"] == "day"], ["order_hour"], scenario="primary")["cm_post_store"].min()
+    )
+    assert f"at least {format_inr_indian(blr_ctrl_hr_min, 2, plus=True)}" in title_hr_sub
+
+    # 2. Waterfall labels show 1 decimal; Day caption exact wording
+    fig_n, _, _ = make_margin_bridge(post, "night", "primary")
+    assert list(fig_n.data[0].text) == ["+₹102.1", "+₹11.6", "−₹58.0", "−₹7.0", "−₹70.2", "−₹21.5"]
+    _, _, cap_d = make_margin_bridge(post, "day", "primary")
+    assert cap_d.startswith("Day orders carry no night store cost.")
+
+    # 3. Default All hour band labels margin card "Margin per order (night and day combined)"
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at.run()
+    assert len(at.exception) == 0
+    labels = [m.label for m in at.metric]
+    assert "Margin per order (night and day combined)" in labels
+    # Decision tab cards + values
+    dec_map = {m.label: m.value for m in at.metric}
+    assert dec_map["Margin before store cost"] == "+₹48.71"
+    assert dec_map["Store cost per order"] == "₹70.23"
+    assert dec_map["Free delivery: margin per user"] == "−₹7.47"
+    assert dec_map["Week 8 order lift"] == "-0.03%"
+    # Verify help text explicitly says before store cost and refunds
+    fd_metric = next(m for m in at.metric if m.label == "Free delivery: margin per user")
+    assert "before store cost and refunds" in (fd_metric.help or "").lower()
+    # Verify "What we should do" steps match approved wording
+    all_md = "\n".join(el.value for el in at.markdown)
+    assert "Restore the ₹25 night fee" in all_md
+    assert "Run a 2-week fee-only baseline" in all_md
+    assert "every city at 4 stores" in all_md
+    assert "Bengaluru and Mumbai stay at 4." in all_md
+
 
