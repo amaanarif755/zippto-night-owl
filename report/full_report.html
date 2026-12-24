@@ -483,6 +483,7 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
 </div>
 
 
+<div style="break-inside:avoid;page-break-inside:avoid;margin-top:8px;">
 <h2>8. Bonus 4A: Do Night Users Order More During the Day?</h2>
 <p style="font-size:7.6pt;margin:2px 0 4px 0;"><b>Short answer: No clear evidence of a daytime spillover.</b> Both the randomised experiment (causal) and the matched comparison (observational) give 95% confidence intervals crossing zero.</p>
 <table>
@@ -495,6 +496,7 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
   </tbody>
 </table>
 <p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on 81 of 96 exact (city, pre-launch day orders) strata (99.98% of night users matched). Bootstrap 95% CI on matched DiD: [-0.0825, +0.0246]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): +0.0029 (95% CI: [-0.0405, +0.0463], p = 0.8960). <b>Observational caveat:</b> Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.</p>
+</div>
 
 
 <h2>Appendix — Reproducibility &amp; Links</h2>
