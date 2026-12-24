@@ -75,8 +75,18 @@ st.markdown(
     .chart-title { font-size: 16px; font-weight: 600; color: #0F172A; margin: 12px 0 4px 0; line-height: 1.3; }
     .chart-caption { font-size: 13px; color: #475569; margin: -6px 0 12px 0; line-height: 1.4; }
     .body-text { font-size: 16px; color: #0F172A; line-height: 1.5; }
+    [data-testid="stMetric"] { height: 100%; }
     [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; }
-    [data-testid="stMetricLabel"] p { font-size: 13px !important; color: #475569 !important; }
+    [data-testid="stMetricLabel"] p {
+        font-size: 13px !important; color: #475569 !important;
+        white-space: normal !important; overflow-wrap: break-word !important; line-height: 1.25 !important;
+    }
+    [data-testid="stMetricLabel"] div[data-testid="stMarkdownContainer"] {
+        overflow: visible !important; text-overflow: unset !important; white-space: normal !important;
+    }
+    [data-testid="stMetricLabel"] label, [data-testid="stMetricLabel"] > div {
+        white-space: normal !important; overflow: visible !important; text-overflow: unset !important;
+    }
     [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
     /* Responsive 2-per-row metric cards on phones (390px) */
     @media (max-width: 900px) {
@@ -87,6 +97,10 @@ st.markdown(
         .app-title { font-size: 24px; }
         .chart-title { font-size: 15px; }
         [data-testid="stMetricValue"] { font-size: 19px !important; }
+        [data-testid="stMetricLabel"] p { font-size: 12px !important; }
+        [data-testid="stTabs"] [role="tablist"] { gap: 10px !important; }
+        [data-testid="stTabs"] [role="tab"] p { font-size: 12.5px !important; }
+        [data-testid="stTabs"] [role="tab"] { padding-left: 0 !important; padding-right: 0 !important; }
         [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -602,7 +616,7 @@ with tab_dashboard:
                 if s_orders.empty:
                     st.info(f"No orders in {d_store} match the current filters. Click Back or Reset filters.")
                 else:
-                    sc1, sc2, sc3 = st.columns([2, 1, 1])
+                    sc1, sc2, sc3 = st.columns([2, 1, 1], vertical_alignment="bottom")
                     query = sc1.text_input("Find order or customer", placeholder="Enter order ID (e.g. O0236845)")
                     max_n = sc2.selectbox("Rows shown", options=[100, 250, 500], index=0)
                     if query.strip():

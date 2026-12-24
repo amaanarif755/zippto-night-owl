@@ -182,8 +182,8 @@ def make_margin_by_city(df: pd.DataFrame, scenario: str, height: int = 330) -> t
             )
         )
     fig.add_vline(x=0, line_color=C_TEXT, line_width=1)
-    x_min = min(0.0, float(cb["cm_post_store"].min()) - 38.0)
-    x_max = max(0.0, float(cb["cm_post_store"].max()) + 38.0)
+    x_min = min(0.0, float(cb["cm_post_store"].min()) - 58.0)
+    x_max = max(0.0, float(cb["cm_post_store"].max()) + 68.0)
     apply_chart_theme(fig, y_title="", x_title="Margin per order (₹)", height=height, show_legend=(len(bands) > 1))
     fig.update_layout(barmode="group")
     fig.update_xaxes(range=[x_min, x_max], showgrid=True, gridcolor=C_GRID)
@@ -416,10 +416,11 @@ def make_store_density_chart(be_df: pd.DataFrame, height: int = 430) -> tuple[go
         c_rows = ordered[ordered["city"] == cr["city"]]
         mid_label = c_rows.iloc[len(c_rows) // 2]["label"]
         gap = float(cr["avg_act"] - cr["be"])
+        gap_txt = f"{'+' if gap > 0 else ('−' if gap < 0 else '')}{abs(gap):.1f}"
         fig.add_annotation(
-            x=max_x + 2.5,
+            x=max_x + 2.0,
             y=mid_label,
-            text=f"<b>{cr['city']}</b><br>gap {gap:+.1f}/night",
+            text=f"<b>{cr['city']}</b><br>{gap_txt}/night",
             showarrow=False,
             xanchor="left",
             align="left",
@@ -427,7 +428,7 @@ def make_store_density_chart(be_df: pd.DataFrame, height: int = 430) -> tuple[go
         )
 
     apply_chart_theme(fig, y_title="", x_title="Delivered orders per store-night", height=height, show_legend=True)
-    fig.update_xaxes(range=[0, max_x + 24], showgrid=True)
+    fig.update_xaxes(range=[0, max_x + 34], showgrid=True)
     fig.update_yaxes(categoryorder="array", categoryarray=ordered["label"].tolist(), showgrid=False)
     n_below = int((ordered["actual_ord_per_sn"] < ordered["breakeven_ord_per_sn"]).sum())
     title = f"All {len(ordered)} stores are below break-even; Gurugram and Hyderabad are furthest away" if n_below == len(ordered) else f"{n_below} of {len(ordered)} stores sit below break-even"
