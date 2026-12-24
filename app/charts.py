@@ -473,8 +473,9 @@ def make_4a_ci_chart(b4a: dict, height: int = 260) -> tuple[go.Figure, str, str]
         )
     fig.add_vline(x=0, line_dash="dash", line_color=C_LOSS, line_width=1.4)
     apply_chart_theme(fig, y_title="", x_title="Change in day orders per user (8 weeks)", height=height, show_legend=False)
+    fig.update_layout(margin=dict(l=8, r=12, t=26, b=42))
     fig.update_xaxes(range=[-0.16, 0.14], showgrid=True, gridcolor=C_GRID)
-    fig.update_yaxes(showgrid=False)
+    fig.update_yaxes(range=[-0.55, 3.7], showgrid=False)
     title = "No clear daytime order lift in either the experiment or matched comparison"
     caption = (
         "All four likely ranges (95%) cross zero (red dashed line). "
