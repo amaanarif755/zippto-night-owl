@@ -88,3 +88,9 @@ Built with **Antigravity**, independently cross-checked by **Claude**, and owned
 
 ### What I checked myself
 *(Author to fill in after verifying one night order by hand.)*
+
+## 8. Bonus 4A: Do Night Users Order More During the Day?
+- **Randomised ITT (causal):** 3.4539 vs 3.4213 day orders/user (+0.0326, 95% CI [-0.0241, +0.0905], p = 0.2752). No clear change.
+- **Exact-stratum matched DiD (observational, not causal):** 8,966 night users vs 33,006 non-night users across 81/96 exact (city, pre-launch day orders) strata; pre = 3.4498, post = 3.4369 vs 3.4672, DiD = **-0.0303** (95% CI [-0.0856, +0.0249], p = 0.2821).
+- **Pre-trend check (W5–W8 − W1–W4):** +0.0029 (p = 0.8960).
+- **Caveat:** Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.

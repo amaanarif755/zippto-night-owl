@@ -245,9 +245,11 @@ def load_all_facts() -> dict:
     m4_wk = pd.read_csv(PROC / "m4_weekly_novelty.csv")
     m4_city = pd.read_csv(PROC / "m4_city_exploratory.csv")
     m4_sla = pd.read_csv(PROC / "m4_sla_diagnostics.csv")
+    b4a_path = PROC / "bonus_4a_spillover.json"
+    bonus_4a = json.loads(b4a_path.read_text(encoding="utf-8")) if b4a_path.exists() else None
 
     return {
-        "hb": hb, "cb": cb, "tb": tb, "proj": proj, "dq": dq,
+        "hb": hb, "cb": cb, "tb": tb, "proj": proj, "dq": dq, "bonus_4a": bonus_4a,
         "rep": rep, "rep_all": rep_all, "store_rng": store_rng,
         "ot_band": ot_band, "ref_band": ref_band, "q2_df": q2_df,
         "q3_share": q3_share, "m3": m3, "m4_sum": m4_sum,
@@ -913,6 +915,21 @@ def build_all() -> None:
   <i>[For the author to complete in Phase 5 after doing the hand calculation on one night order from the dashboard Drill-Down: order ID, GMV, discount, delivery fee, store-night order count, hand-calculated margin, and match result.]</i>
 </div>
 
+{"" if not f.get("bonus_4a") else (lambda b: f"""
+<h2>8. Bonus 4A: Do Night Users Order More During the Day?</h2>
+<p style="font-size:7.6pt;margin:2px 0 4px 0;"><b>Short answer: No clear evidence of a daytime spillover.</b> Both the randomised experiment (causal) and the matched comparison (observational) give 95% confidence intervals crossing zero.</p>
+<table>
+  <thead><tr><th class="left">Analysis</th><th class="left">Evidence Type</th><th>Users Compared</th><th>Pre (Both / Ctrl)</th><th>Post (Treat / Night)</th><th>Estimate</th><th>95% CI</th><th>p-value</th></tr></thead>
+  <tbody>
+    <tr><td class="left"><b>Randomised ITT (day orders/user)</b></td><td class="left">Causal (experiment)</td><td>{b['randomised_itt']['n_treat']:,} vs {b['randomised_itt']['n_control']:,}</td><td>{b['randomised_itt']['control_mean']:.4f} (ctrl)</td><td>{b['randomised_itt']['treat_mean']:.4f} (treat)</td><td><b>{b['randomised_itt']['diff']:+.4f}</b></td><td>[{b['randomised_itt']['ci_low']:+.4f}, {b['randomised_itt']['ci_high']:+.4f}]</td><td>{fmt_p(b['randomised_itt']['p_value'])}</td></tr>
+    <tr><td class="left"><b>Exact-stratum matched DiD (ATT)</b></td><td class="left">Observational (not causal)</td><td>{b['universe']['night_users_matched']:,} vs {b['universe']['non_night_users_matched']:,}</td><td>{b['matched_did_att']['pre_day_mean_both']:.4f}</td><td>{b['matched_did_att']['post_day_mean_night_users']:.4f} vs {b['matched_did_att']['post_day_mean_non_night_users']:.4f}</td><td><b>{b['matched_did_att']['did_estimate']:+.4f}</b></td><td>[{b['matched_did_att']['ci_low']:+.4f}, {b['matched_did_att']['ci_high']:+.4f}]</td><td>{fmt_p(b['matched_did_att']['p_value'])}</td></tr>
+    <tr><td class="left">Unmatched DiD (sensitivity)</td><td class="left">Observational (not causal)</td><td>{b['sensitivities']['unmatched_did']['n_night']:,} vs {b['sensitivities']['unmatched_did']['n_non_night']:,}</td><td>{b['sensitivities']['unmatched_did']['pre_night']:.4f} / {b['sensitivities']['unmatched_did']['pre_non_night']:.4f}</td><td>{b['sensitivities']['unmatched_did']['post_night']:.4f} / {b['sensitivities']['unmatched_did']['post_non_night']:.4f}</td><td>{b['sensitivities']['unmatched_did']['did_estimate']:+.4f}</td><td>[{b['sensitivities']['unmatched_did']['ci_low']:+.4f}, {b['sensitivities']['unmatched_did']['ci_high']:+.4f}]</td><td>{fmt_p(b['sensitivities']['unmatched_did']['p_value'])}</td></tr>
+    <tr><td class="left">1:1 exact match DiD (sensitivity)</td><td class="left">Observational (not causal)</td><td>{b['sensitivities']['exact_1to1_match_did']['pairs']:,} pairs</td><td>—</td><td>—</td><td>{b['sensitivities']['exact_1to1_match_did']['did_estimate']:+.4f}</td><td>[{b['sensitivities']['exact_1to1_match_did']['ci_low']:+.4f}, {b['sensitivities']['exact_1to1_match_did']['ci_high']:+.4f}]</td><td>{fmt_p(b['sensitivities']['exact_1to1_match_did']['p_value'])}</td></tr>
+  </tbody>
+</table>
+<p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on {b['universe']['strata_matched']} of {b['universe']['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata ({b['universe']['night_match_rate_pct']:.2f}% of night users matched). Bootstrap 95% CI on matched DiD: [{b['matched_did_att']['boot_ci_low']:+.4f}, {b['matched_did_att']['boot_ci_high']:+.4f}]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): {b['matched_did_att']['pre_trend_check']['diff']:+.4f} (95% CI: [{b['matched_did_att']['pre_trend_check']['ci_low']:+.4f}, {b['matched_did_att']['pre_trend_check']['ci_high']:+.4f}], p = {fmt_p(b['matched_did_att']['pre_trend_check']['p_value'])}). <b>Observational caveat:</b> {esc(b['caveat'])}</p>
+""")(f["bonus_4a"])}
+
 <h2>Appendix — Reproducibility &amp; Links</h2>
 <ul>
   <li><b>Public GitHub Repository:</b> <a href="{REPO_URL}">{REPO_URL}</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>
@@ -967,6 +984,17 @@ def build_all() -> None:
         "*(Author to fill in after verifying one night order by hand.)*",
         "",
     ]
+    if f.get("bonus_4a"):
+        b = f["bonus_4a"]
+        r4, m4, u4 = b["randomised_itt"], b["matched_did_att"], b["universe"]
+        md_lines.extend([
+            "## 8. Bonus 4A: Do Night Users Order More During the Day?",
+            f"- **Randomised ITT (causal):** {r4['treat_mean']:.4f} vs {r4['control_mean']:.4f} day orders/user ({r4['diff']:+.4f}, 95% CI [{r4['ci_low']:+.4f}, {r4['ci_high']:+.4f}], p = {fmt_p(r4['p_value'])}). No clear change.",
+            f"- **Exact-stratum matched DiD (observational, not causal):** {u4['night_users_matched']:,} night users vs {u4['non_night_users_matched']:,} non-night users across {u4['strata_matched']}/{u4['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata; pre = {m4['pre_day_mean_both']:.4f}, post = {m4['post_day_mean_night_users']:.4f} vs {m4['post_day_mean_non_night_users']:.4f}, DiD = **{m4['did_estimate']:+.4f}** (95% CI [{m4['ci_low']:+.4f}, {m4['ci_high']:+.4f}], p = {fmt_p(m4['p_value'])}).",
+            f"- **Pre-trend check (W5–W8 − W1–W4):** {m4['pre_trend_check']['diff']:+.4f} (p = {fmt_p(m4['pre_trend_check']['p_value'])}).",
+            f"- **Caveat:** {b['caveat']}",
+            "",
+        ])
     (REPORT_DIR / "full_report.md").write_text("\n".join(md_lines), encoding="utf-8")
 
     # Export both PDFs via headless Chrome/Edge

@@ -440,3 +440,44 @@ def make_store_density_chart(be_df: pd.DataFrame, height: int = 430) -> tuple[go
     title = f"All {len(ordered)} stores are below break-even; Gurugram and Hyderabad are furthest away" if n_below == len(ordered) else f"{n_below} of {len(ordered)} stores sit below break-even"
     caption = "All 16 night-enabled stores fall short of break-even (black diamonds). Gap labels show each city's average shortfall per store-night."
     return fig, title, caption
+
+
+def make_4a_ci_chart(b4a: dict, height: int = 260) -> tuple[go.Figure, str, str]:
+    """Horizontal 95% CI dot plot comparing randomised ITT and observational matched DiD."""
+    r = b4a["randomised_itt"]
+    m = b4a["matched_did_att"]
+    u = b4a["sensitivities"]["unmatched_did"]
+    o = b4a["sensitivities"]["exact_1to1_match_did"]
+
+    rows = [
+        ("1:1 exact match DiD<br>(observational)", o["did_estimate"], o["ci_low"], o["ci_high"], C_NEUTRAL, "circle"),
+        ("Unmatched DiD<br>(observational)", u["did_estimate"], u["ci_low"], u["ci_high"], C_NEUTRAL, "circle"),
+        ("Matched DiD, ATT<br>(observational)", m["did_estimate"], m["ci_low"], m["ci_high"], C_NIGHT, "square"),
+        ("Randomised ITT<br>(causal experiment)", r["diff"], r["ci_low"], r["ci_high"], C_GAIN, "diamond"),
+    ]
+    fig = go.Figure()
+    for lbl, est, lo, hi, color, sym in rows:
+        fig.add_trace(
+            go.Scatter(
+                x=[est],
+                y=[lbl],
+                mode="markers+text",
+                marker=dict(size=11, color=color, symbol=sym, line=dict(color="#FFFFFF", width=1)),
+                error_x=dict(type="data", symmetric=False, array=[hi - est], arrayminus=[est - lo], color=color, thickness=2, width=6),
+                text=[f"{est:+.3f}"],
+                textposition="top center",
+                textfont=dict(size=12, color=C_TEXT),
+                showlegend=False,
+                hovertemplate=f"<b>{lbl.replace('<br>', ' ')}</b><br>Estimate: {est:+.4f}<br>95% CI: [{lo:+.4f}, {hi:+.4f}]<extra></extra>",
+            )
+        )
+    fig.add_vline(x=0, line_dash="dash", line_color=C_LOSS, line_width=1.4)
+    apply_chart_theme(fig, y_title="", x_title="Change in day orders per user (8 weeks)", height=height, show_legend=False)
+    fig.update_xaxes(range=[-0.16, 0.14], showgrid=True, gridcolor=C_GRID)
+    fig.update_yaxes(showgrid=False)
+    title = "No clear daytime order lift in either the experiment or matched comparison"
+    caption = (
+        "All four likely ranges (95%) cross zero (red dashed line). "
+        "Diamond = randomised experiment (causal); square/circles = observational comparisons (do not prove cause)."
+    )
+    return fig, title, caption

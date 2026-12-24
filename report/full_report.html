@@ -482,6 +482,21 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
   <i>[For the author to complete in Phase 5 after doing the hand calculation on one night order from the dashboard Drill-Down: order ID, GMV, discount, delivery fee, store-night order count, hand-calculated margin, and match result.]</i>
 </div>
 
+
+<h2>8. Bonus 4A: Do Night Users Order More During the Day?</h2>
+<p style="font-size:7.6pt;margin:2px 0 4px 0;"><b>Short answer: No clear evidence of a daytime spillover.</b> Both the randomised experiment (causal) and the matched comparison (observational) give 95% confidence intervals crossing zero.</p>
+<table>
+  <thead><tr><th class="left">Analysis</th><th class="left">Evidence Type</th><th>Users Compared</th><th>Pre (Both / Ctrl)</th><th>Post (Treat / Night)</th><th>Estimate</th><th>95% CI</th><th>p-value</th></tr></thead>
+  <tbody>
+    <tr><td class="left"><b>Randomised ITT (day orders/user)</b></td><td class="left">Causal (experiment)</td><td>21,098 vs 20,902</td><td>3.4213 (ctrl)</td><td>3.4539 (treat)</td><td><b>+0.0326</b></td><td>[-0.0241, +0.0905]</td><td>0.2752</td></tr>
+    <tr><td class="left"><b>Exact-stratum matched DiD (ATT)</b></td><td class="left">Observational (not causal)</td><td>8,966 vs 33,006</td><td>3.4498</td><td>3.4369 vs 3.4672</td><td><b>-0.0303</b></td><td>[-0.0856, +0.0249]</td><td>0.2821</td></tr>
+    <tr><td class="left">Unmatched DiD (sensitivity)</td><td class="left">Observational (not causal)</td><td>8,968 vs 33,032</td><td>3.4539 / 3.3991</td><td>3.4391 / 3.4373</td><td>-0.0530</td><td>[-0.1141, +0.0081]</td><td>0.0889</td></tr>
+    <tr><td class="left">1:1 exact match DiD (sensitivity)</td><td class="left">Observational (not causal)</td><td>8,966 pairs</td><td>—</td><td>—</td><td>-0.0207</td><td>[-0.0904, +0.0489]</td><td>0.5592</td></tr>
+  </tbody>
+</table>
+<p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on 81 of 96 exact (city, pre-launch day orders) strata (99.98% of night users matched). Bootstrap 95% CI on matched DiD: [-0.0825, +0.0246]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): +0.0029 (95% CI: [-0.0405, +0.0463], p = 0.8960). <b>Observational caveat:</b> Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.</p>
+
+
 <h2>Appendix — Reproducibility &amp; Links</h2>
 <ul>
   <li><b>Public GitHub Repository:</b> <a href="https://github.com/amaanarif755/zippto-night-owl">https://github.com/amaanarif755/zippto-night-owl</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>

@@ -29,6 +29,7 @@ from app.charts import (  # noqa: E402
     C_TEXT,
     PLOTLY_CONFIG,
     apply_chart_theme,
+    make_4a_ci_chart,
     make_hourly_margin_chart,
     make_hourly_orders_chart,
     make_margin_bridge,
@@ -155,6 +156,8 @@ def get_refs() -> dict:
         "m4_wk": pd.read_csv(PROC / "m4_weekly_novelty.csv"),
         "m4_city": pd.read_csv(PROC / "m4_city_exploratory.csv"),
         "cleaning_log": pd.read_csv(PROC / "cleaning_log.csv"),
+        "bonus_4a": json.loads((PROC / "bonus_4a_spillover.json").read_text(encoding="utf-8")) if (PROC / "bonus_4a_spillover.json").exists() else None,
+        "bonus_4a_table": pd.read_csv(PROC / "bonus_4a_table.csv") if (PROC / "bonus_4a_table.csv").exists() else None,
         "memo_pdf": memo_pdf.read_bytes() if memo_pdf.exists() else None,
         "report_pdf": rep_pdf.read_bytes() if rep_pdf.exists() else None,
     }
@@ -695,6 +698,42 @@ with tab_experiment:
     cex["total_cm_diff"] = cex["total_cm_diff"].map(lambda v: format_inr_indian(v, 2, plus=True))
     cex.columns = ["City", "Control users", "Free delivery users", "Night lift (%)", "Low (%)", "High (%)", "p (raw)", "p (adjusted)", "Total margin diff"]
     st.dataframe(cex, hide_index=True, width="stretch")
+
+    # ---- Bonus 4A: Daytime order spillover ----
+    b4a = refs["bonus_4a"]
+    if b4a:
+        st.divider()
+        st.markdown("<div class='section-head'>Do night users order more during the day? (Bonus 4A)</div>", unsafe_allow_html=True)
+        r4 = b4a["randomised_itt"]
+        m4 = b4a["matched_did_att"]
+        u4 = b4a["universe"]
+        pt4 = m4["pre_trend_check"]
+        st.markdown(
+            f"**1. Randomised evidence (causal):** Free-delivery users placed **{r4['treat_mean']:.4f}** day orders "
+            f"vs **{r4['control_mean']:.4f}** for control — a difference of **{r4['diff']:+.4f} day orders/user** "
+            f"({r4['lift_pct']:+.2f}%, likely range 95%: **[{r4['ci_low']:+.4f}, {r4['ci_high']:+.4f}]**, p = {fmt_p(r4['p_value'])}). "
+            "No clear change in daytime orders.\n\n"
+            f"**2. Matched comparison (observational — does not prove cause):** Across **{u4['strata_matched']}** of "
+            f"{u4['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata "
+            f"(**{u4['night_users_matched']:,}** of {u4['night_users_all']:,} night users matched, {u4['night_match_rate_pct']:.2f}%; "
+            f"**{u4['non_night_users_matched']:,}** non-night users), both groups averaged **{m4['pre_day_mean_both']:.4f}** "
+            f"pre-launch day orders. Post-launch, night users averaged **{m4['post_day_mean_night_users']:.4f}** ({m4['delta_night_users']:+.4f}) "
+            f"vs **{m4['post_day_mean_non_night_users']:.4f}** ({m4['delta_non_night_users']:+.4f}) for matched non-night users — "
+            f"a difference-in-differences of **{m4['did_estimate']:+.4f} day orders/user** "
+            f"(95% CI: **[{m4['ci_low']:+.4f}, {m4['ci_high']:+.4f}]**, p = {fmt_p(m4['p_value'])})."
+        )
+        fig_4a, t_4a, c_4a = make_4a_ci_chart(b4a, height=250)
+        render_chart(fig_4a, t_4a, c_4a, key="exp_bonus_4a_ci")
+        st.caption(
+            f"**Observational caveat:** {b4a['caveat']} "
+            f"Pre-launch trend check (W5–W8 minus W1–W4): {pt4['diff']:+.4f} orders/user "
+            f"(95% CI: [{pt4['ci_low']:+.4f}, {pt4['ci_high']:+.4f}], p = {fmt_p(pt4['p_value'])})."
+        )
+        if refs["bonus_4a_table"] is not None:
+            t4 = refs["bonus_4a_table"].copy()
+            t4["p_value"] = t4["p_value"].map(fmt_p)
+            t4.columns = ["Comparison", "Evidence type", "Users compared", "Estimate (orders/user)", "Low (95%)", "High (95%)", "p-value"]
+            st.dataframe(t4, hide_index=True, width="stretch")
 
 
 # ===========================================================================
