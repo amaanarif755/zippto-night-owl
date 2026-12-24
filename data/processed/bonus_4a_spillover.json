@@ -1,0 +1,89 @@
+{
+  "question": "Do night users order more during the day too?",
+  "universe": {
+    "total_customers": 42000,
+    "night_users_all": 8968,
+    "non_night_users_all": 33032,
+    "total_strata_city_x_pre_day": 96,
+    "strata_matched": 81,
+    "night_users_matched": 8966,
+    "non_night_users_matched": 33006,
+    "night_match_rate_pct": 99.98
+  },
+  "randomised_itt": {
+    "label": "Randomised ITT (free delivery vs control, causal)",
+    "n_control": 20902,
+    "n_treat": 21098,
+    "control_mean": 3.421299397186872,
+    "treat_mean": 3.4539292823964356,
+    "diff": 0.03262988520956345,
+    "ci_low": -0.02407566399699722,
+    "ci_high": 0.09049395488422876,
+    "lift_pct": 0.9537278507806946,
+    "lift_ci_low": -0.6983954033798497,
+    "lift_ci_high": 2.6635910269229295,
+    "p_value": 0.2751700305902763,
+    "p_bootstrap": 0.2644
+  },
+  "matched_did_att": {
+    "method": "Exact-stratum ATT matching on (city, pre-launch day orders), delta = post (W9-W16) - pre (W1-W8)",
+    "causal_claim": false,
+    "pre_day_mean_both": 3.4498103948248944,
+    "post_day_mean_night_users": 3.4368726299353107,
+    "post_day_mean_non_night_users": 3.467213506185899,
+    "delta_night_users": -0.012937764889582861,
+    "delta_non_night_users": 0.017403111361005273,
+    "did_estimate": -0.030340876250588136,
+    "se": 0.028206007383303037,
+    "ci_low": -0.08562363486953295,
+    "ci_high": 0.02494188236835667,
+    "boot_ci_low": -0.08250089163399336,
+    "boot_ci_high": 0.024554243498842443,
+    "p_value": 0.2820666164498885,
+    "pre_trend_check": {
+      "definition": "Pre-launch trend (W5-W8 minus W1-W4 day orders), night users vs matched non-night users",
+      "night_users_trend": 0.0039036359580637997,
+      "non_night_users_trend": 0.0010082905651389161,
+      "diff": 0.0028953453929248833,
+      "ci_low": -0.04052001327091993,
+      "ci_high": 0.046310704056769694,
+      "p_value": 0.8960056112707716
+    }
+  },
+  "sensitivities": {
+    "unmatched_did": {
+      "n_night": 8968,
+      "n_non_night": 33032,
+      "pre_night": 3.4539473684210527,
+      "pre_non_night": 3.399128118188423,
+      "post_night": 3.4391168599464765,
+      "post_non_night": 3.437303221118915,
+      "did_estimate": -0.05300561140506792,
+      "ci_low": -0.11406921526768163,
+      "ci_high": 0.008057992457545786,
+      "p_value": 0.08889780166648435
+    },
+    "exact_1to1_match_did": {
+      "pairs": 8966,
+      "did_estimate": -0.02074503680571046,
+      "ci_low": -0.09036520988232949,
+      "ci_high": 0.04887513627090856,
+      "p_value": 0.5592001047155228
+    },
+    "matched_did_control_arm_only": {
+      "n_night_matched": 4424,
+      "did_estimate": -0.039548239182239445,
+      "ci_low": -0.11751995007038625,
+      "ci_high": 0.03842347170590736,
+      "p_value": 0.3201651536210487
+    },
+    "matched_did_free_delivery_arm_only": {
+      "n_night_matched": 4539,
+      "did_estimate": -0.025372087714508197,
+      "ci_low": -0.10407585497389649,
+      "ci_high": 0.0533316795448801,
+      "p_value": 0.5274898568255975
+    }
+  },
+  "caveat": "Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause."
+}

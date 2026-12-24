@@ -1,0 +1,5 @@
+analysis,evidence_type,comparison_n,estimate,ci_low,ci_high,p_value
+Randomised ITT (free delivery vs control),Causal (experiment),"21,098 vs 20,902",0.0326,-0.0241,0.0905,0.2752
+Matched DiD (ATT: city × pre day orders),Observational (not causal),"8,966 vs 33,006",-0.0303,-0.0856,0.0249,0.2821
+Unmatched DiD (sensitivity),Observational (not causal),"8,968 vs 33,032",-0.053,-0.1141,0.0081,0.0889
+1:1 exact match DiD (sensitivity),Observational (not causal),"8,966 matched pairs",-0.0207,-0.0904,0.0489,0.5592
