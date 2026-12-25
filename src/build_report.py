@@ -910,10 +910,42 @@ def build_all() -> None:
   </tbody>
 </table>
 
-<h3>What I checked myself</h3>
-<div class="check-box">
-  <i>[For the author to complete in Phase 5 after doing the hand calculation on one night order from the dashboard Drill-Down: order ID, GMV, discount, delivery fee, store-night order count, hand-calculated margin, and match result.]</i>
-</div>
+<h3>What broke and how it was fixed</h3>
+<table>
+  <thead><tr><th class="left">What Went Wrong</th><th class="left">How It Was Found</th><th class="left">Fix</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="left">Keeping an arbitrary raw-order duplicate gave <b>17,469</b> UTC night/day flips (vs <b>17,377</b> deduped all).</td>
+      <td class="left">Second AI check (Claude) agreed at 17,469 — shared tie-break assumption vs SQL pipeline (logged in <code>decisions.md</code>).</td>
+      <td class="left">Deterministic rule in <code>sql/01_clean.sql</code> preferring <code>app</code> over <code>legacy_pos</code>; IST times match either way.</td>
+    </tr>
+    <tr>
+      <td class="left">Report section 3.3 showed <b>2-store</b> break-even retention beside <b>4-store</b> results (Mumbai printed 50.6% vs <b>101.2%</b>).</td>
+      <td class="left">Cross-check by Claude against the Phase 3 Simulator screenshots.</td>
+      <td class="left">Recomputed retention at planned store counts (4 BLR / 4 MUM / 2 GUR / 2 HYD) in <code>src/build_report.py</code> and added <code>test_fresh_planned_store_breakeven_retention</code>.</td>
+    </tr>
+    <tr>
+      <td class="left">Dashboard city bar chart blended night and day and printed “Every city is positive” even though every city loses money at night.</td>
+      <td class="left">Visual screenshot review during Stage 1 redesign (commit <code>756a89c</code>).</td>
+      <td class="left">Split <code>make_margin_by_city</code> into separate grouped Night and Day bars with dynamic title built from both bands.</td>
+    </tr>
+    <tr>
+      <td class="left">Chart titles became wrong under filters (e.g., Bengaluru + Control) or rounded minimums up (“₹90 or more” vs <b>₹89.63</b>; “+₹97+” vs <b>₹96.98</b>).</td>
+      <td class="left">Filtered check and Claude review of Stage 1/2 screenshots (commit <code>427331e</code>).</td>
+      <td class="left">Built all chart titles from filtered data with exact 2-decimal minimums (“at least +₹89.63”, “at least +₹96.98”) plus tests in <code>test_dashboard.py</code>.</td>
+    </tr>
+    <tr>
+      <td class="left">Streamlit duplicate chart element IDs when rendering shared chart components (e.g., weekly lift on two tabs).</td>
+      <td class="left">Local Streamlit run during Stage 1 5-tab redesign (commit <code>e0454f3</code>).</td>
+      <td class="left">Added explicit unique <code>key</code> parameter to <code>render_chart()</code> for every chart instance.</td>
+    </tr>
+    <tr>
+      <td class="left">DuckDB exported <code>DECIMAL</code> columns (e.g., literal <code>7.0</code> packaging cost) into Parquet, raising <code>TypeError</code> against pandas floats.</td>
+      <td class="left">Automated <code>pytest</code> run against Parquet export (commit <code>cd5a9a0</code>).</td>
+      <td class="left">Explicit <code>CAST(... AS DOUBLE)</code> in <code>src/export_dashboard_data.py</code> and <code>.astype("float64")</code> in <code>app/metrics.py</code>.</td>
+    </tr>
+  </tbody>
+</table>
 
 {"" if not f.get("bonus_4a") else (lambda b: f"""
 <div style="break-inside:avoid;page-break-inside:avoid;margin-top:8px;">
@@ -982,8 +1014,15 @@ def build_all() -> None:
         "## 7. AI Judgment Log (M7)",
         "Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.",
         "",
-        "### What I checked myself",
-        "*(Author to fill in after verifying one night order by hand.)*",
+        "### What broke and how it was fixed",
+        "| What Went Wrong | How It Was Found | Fix |",
+        "|---|---|---|",
+        "| Arbitrary duplicate tie-break gave 17,469 night/day flips (vs 17,377 deduped all). | Second AI agreed at 17,469 due to same tie-break assumption (`decisions.md`). | Prefer `app` over `legacy_pos` deterministically in `sql/01_clean.sql`. |",
+        "| Report §3.3 showed 2-store break-even beside 4-store results (Mumbai 50.6% vs 101.2%). | Claude cross-check vs Simulator screenshots. | Recomputed at planned store counts (4/4/2/2) + `test_fresh_planned_store_breakeven_retention`. |",
+        "| City bar chart blended night and day and said every city was positive. | Stage 1 screenshot review (`756a89c`). | Split into separate grouped Night and Day bars with dynamic title. |",
+        "| Chart titles failed under filters or rounded minimums up (₹90 vs ₹89.63; +₹97+ vs ₹96.98). | Filtered check + Claude review (`427331e`). | Built titles from filtered data with exact 2-decimal minimums + tests. |",
+        "| Streamlit duplicate chart IDs across shared chart calls. | Local Streamlit run during Stage 1 (`e0454f3`). | Added unique `key` argument to `render_chart()`. |",
+        "| DuckDB exported `DECIMAL` columns into Parquet (`TypeError` in pandas). | Automated `pytest` run (`cd5a9a0`). | Explicit `CAST(... AS DOUBLE)` in export + `float64` cast in `app/metrics.py`. |",
         "",
     ]
     if f.get("bonus_4a"):

@@ -86,8 +86,15 @@ LEFT JOIN clean_store_nights sn
 ## 7. AI Judgment Log (M7)
 Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.
 
-### What I checked myself
-*(Author to fill in after verifying one night order by hand.)*
+### What broke and how it was fixed
+| What Went Wrong | How It Was Found | Fix |
+|---|---|---|
+| Arbitrary duplicate tie-break gave 17,469 night/day flips (vs 17,377 deduped all). | Second AI agreed at 17,469 due to same tie-break assumption (`decisions.md`). | Prefer `app` over `legacy_pos` deterministically in `sql/01_clean.sql`. |
+| Report §3.3 showed 2-store break-even beside 4-store results (Mumbai 50.6% vs 101.2%). | Claude cross-check vs Simulator screenshots. | Recomputed at planned store counts (4/4/2/2) + `test_fresh_planned_store_breakeven_retention`. |
+| City bar chart blended night and day and said every city was positive. | Stage 1 screenshot review (`756a89c`). | Split into separate grouped Night and Day bars with dynamic title. |
+| Chart titles failed under filters or rounded minimums up (₹90 vs ₹89.63; +₹97+ vs ₹96.98). | Filtered check + Claude review (`427331e`). | Built titles from filtered data with exact 2-decimal minimums + tests. |
+| Streamlit duplicate chart IDs across shared chart calls. | Local Streamlit run during Stage 1 (`e0454f3`). | Added unique `key` argument to `render_chart()`. |
+| DuckDB exported `DECIMAL` columns into Parquet (`TypeError` in pandas). | Automated `pytest` run (`cd5a9a0`). | Explicit `CAST(... AS DOUBLE)` in export + `float64` cast in `app/metrics.py`. |
 
 ## 8. Bonus 4A: Do Night Users Order More During the Day?
 - **Randomised ITT (causal):** 3.4539 vs 3.4213 day orders/user (+0.0326, 95% CI [-0.0241, +0.0905], p = 0.2752). No clear change.

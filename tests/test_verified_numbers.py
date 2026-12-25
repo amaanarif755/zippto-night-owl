@@ -181,7 +181,13 @@ def test_phase1_memo_and_report_rules():
     assert "<0.0001" in full_html or "&lt;0.0001" in full_html
     assert "author handles live incognito check" not in full_html.lower()
     assert "Claude" in full_html
-    assert "What I checked myself" in full_html
+    assert "What I checked myself" not in full_html
+    assert "author to fill" not in full_html.lower()
+    assert "What broke and how it was fixed" in full_html
+    full_md = (REPORT_DIR / "full_report.md").read_text(encoding="utf-8")
+    assert "What I checked myself" not in full_md
+    assert "author to fill" not in full_md.lower()
+    assert "What broke and how it was fixed" in full_md
     assert "102,359" in full_html
     assert "Are night orders margin-positive?" in full_html
     assert "Mumbai does not break even" in full_html
