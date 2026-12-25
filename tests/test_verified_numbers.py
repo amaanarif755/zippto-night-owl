@@ -218,3 +218,47 @@ def test_fresh_planned_store_breakeven_retention(fresh_con):
     assert rows["Mumbai"] == (101.2, 106.3, 129.4)
     assert rows["Gurugram"] == (89.2, 93.9, 115.1)
     assert rows["Hyderabad"] == (84.6, 87.7, 100.3)
+
+
+def test_readme_key_numbers_links_and_mermaid(fresh_con):
+    """Guard README.md key figures, local links/images, and Mermaid line-break syntax."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    # Freshly compute key README figures from raw DuckDB
+    delivered = fresh_con.execute("SELECT COUNT(*) FROM clean_orders").fetchone()[0]
+    night_post = fresh_con.execute("SELECT COUNT(*) FROM clean_orders WHERE is_since_launch AND is_night").fetchone()[0]
+    dups = fresh_con.execute("SELECT COUNT(*) - COUNT(DISTINCT order_id) FROM stg_orders_standardized").fetchone()[0]
+    utc_rows = fresh_con.execute("SELECT COUNT(*) FROM stg_orders_standardized WHERE is_utc_raw").fetchone()[0]
+    spell_rows = fresh_con.execute("SELECT COUNT(*) FROM stg_orders_standardized WHERE city_raw <> city").fetchone()[0]
+    n_cm = float(fresh_con.execute("SELECT cm_after_store_primary FROM m2_by_hour_band WHERE hour_band='night'").fetchone()[0])
+    d_cm = float(fresh_con.execute("SELECT cm_after_store_primary FROM m2_by_hour_band WHERE hour_band='day'").fetchone()[0])
+
+    for expected in [
+        f"{delivered:,}",
+        f"{night_post:,}",
+        f"{dups:,}",
+        f"{utc_rows:,}",
+        f"{spell_rows:,}",
+        f"−₹{abs(n_cm):.2f}",
+        f"+₹{d_cm:.2f}",
+        "+14.85%",
+        "−₹7.47",
+        "−0.03%",
+        "+₹1.47 lakh",
+        "+₹0.69 lakh",
+        "−₹2.07 lakh",
+        "124 / 896",
+        "101.2%",
+        "55",
+    ]:
+        assert expected in readme, f"README missing verified value: {expected}"
+
+    # Relative markdown links & images must exist locally
+    for target in re.findall(r"\]\((?!https?://|mailto:|#)([^)]+)\)", readme):
+        assert (ROOT / target).exists(), f"Broken relative README link/image: {target}"
+
+    # Mermaid block must use <br/> instead of literal \n
+    m = re.search(r"```mermaid(.*?)```", readme, re.S)
+    assert m, "README missing Mermaid pipeline block"
+    assert "\\n" not in m.group(1), "Use <br/> instead of \\n inside Mermaid labels"
+    assert "<br/>" in m.group(1)
