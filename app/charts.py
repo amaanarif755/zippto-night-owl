@@ -609,3 +609,112 @@ def make_sim_city_bar(sim_df: pd.DataFrame, fee_inr: int, refund_lbl: str, rider
     title = f"Projection: {n_pos} of {len(ordered)} cities break even at ₹{fee_inr} fee ({refund_lbl}, ₹{rider_cost:.0f} rider)"
     caption = f"Total 8-week projection is {'+' if tot > 0 else ('−' if tot < 0 else '')}₹{abs(tot)/1e5:.2f} lakh. Green bars gain; red bars lose."
     return fig, title, caption
+
+
+def make_delivery_sla_tail_chart(df: pd.DataFrame, height: int = 265) -> tuple[go.Figure, str, str]:
+    """DoorDash/Uber-style speed tail-risk chart: P50, Mean, P90 vs Promise by band."""
+    bands = [b for b in ("night", "day") if b in df["hour_band"].unique()]
+    metrics = [("Promised SLA", "prom"), ("Median (P50)", "p50"), ("Mean", "mean"), ("90th pct (P90)", "p90")]
+    fig = go.Figure()
+    for band, color, lbl in [("night", C_NIGHT, "Night (00–04)"), ("day", C_DAY, "Day (04–24)")]:
+        if band not in bands:
+            continue
+        sub = df[df["hour_band"] == band]
+        dm = sub["delivered_minutes"].dropna().to_numpy(dtype=np.float64)
+        vals = {
+            "prom": float(sub["promised_minutes"].mean()),
+            "p50": float(np.percentile(dm, 50)),
+            "mean": float(dm.mean()),
+            "p90": float(np.percentile(dm, 90)),
+        }
+        ys = [vals[k] for _, k in metrics]
+        fig.add_trace(
+            go.Bar(
+                x=[m[0] for m in metrics],
+                y=ys,
+                name=lbl,
+                marker_color=color,
+                text=[f"{v:.1f}m" for v in ys],
+                textposition="outside",
+                textfont=dict(size=12, color=C_TEXT),
+                hovertemplate="<b>%{x} · " + lbl + "</b><br>%{y:.2f} min<extra></extra>",
+            )
+        )
+    apply_chart_theme(fig, y_title="Minutes", x_title="", height=height, show_legend=(len(bands) > 1))
+    fig.update_layout(barmode="group")
+    max_y = max(18.0, float(df["delivered_minutes"].quantile(0.95)) + 3.0)
+    fig.update_yaxes(range=[0, max_y])
+
+    parts = []
+    for b in bands:
+        sub = df[df["hour_band"] == b]
+        p90 = float(sub["delivered_minutes"].quantile(0.90))
+        pr = float(sub["promised_minutes"].mean())
+        parts.append(f"{b.title()} P90 is {p90:.1f}m vs {pr:.0f}m promise")
+    title = "Delivery tail risk: " + "; ".join(parts)
+    caption = "P90 is the time within which 90% of orders arrive. Both bands exceed their promised minutes at the tail."
+    return fig, title, caption
+
+
+def make_weekly_trend_charts(
+    wk_tbl: pd.DataFrame, height: int = 250
+) -> tuple[tuple[go.Figure, str, str], tuple[go.Figure, str, str]]:
+    """Aligned single-axis weekly orders and margin-per-order trends (zero dual axes)."""
+    bands = [b for b in ("night", "day") if b in wk_tbl["hour_band"].unique()]
+    fig_o = go.Figure()
+    fig_m = go.Figure()
+    for band, color, sym, lbl in [
+        ("night", C_NIGHT, "square", "Night (00–04)"),
+        ("day", C_DAY, "circle", "Day (04–24)"),
+    ]:
+        if band not in bands:
+            continue
+        sub = wk_tbl[wk_tbl["hour_band"] == band].sort_values("week_num")
+        fig_o.add_trace(
+            go.Scatter(
+                x=sub["week_num"],
+                y=sub["orders"],
+                mode="lines+markers",
+                name=lbl,
+                line=dict(color=color, width=2.4),
+                marker=dict(size=7, color=color, symbol=sym),
+                hovertemplate="<b>Week %{x} · " + lbl + "</b><br>Orders: %{y:,}<extra></extra>",
+            )
+        )
+        fig_m.add_trace(
+            go.Scatter(
+                x=sub["week_num"],
+                y=sub["cm_post_store"],
+                mode="lines+markers",
+                name=lbl,
+                line=dict(color=color, width=2.4),
+                marker=dict(size=7, color=color, symbol=sym),
+                hovertemplate="<b>Week %{x} · " + lbl + "</b><br>Margin/order: ₹%{y:.2f}<extra></extra>",
+            )
+        )
+    fig_m.add_hline(y=0, line_dash="dash", line_color=C_LOSS, line_width=1.3)
+    apply_chart_theme(fig_o, y_title="Orders", x_title="Dataset week (9 = launch)", height=height, show_legend=(len(bands) > 1))
+    apply_chart_theme(fig_m, y_title="Margin per order (₹)", x_title="Dataset week (9 = launch)", height=height, show_legend=(len(bands) > 1))
+    fig_o.update_xaxes(dtick=1)
+    fig_m.update_xaxes(dtick=1)
+    fig_o.update_yaxes(range=[0, float(wk_tbl["orders"].max()) * 1.18])
+    y_lo = min(-10.0, float(wk_tbl["cm_post_store"].min()) - 14.0)
+    y_hi = max(15.0, float(wk_tbl["cm_post_store"].max()) + 16.0)
+    fig_m.update_yaxes(range=[y_lo, y_hi])
+
+    t_o = "Weekly order volume stays steady across active weeks"
+    c_o = "Tracks delivered orders per week by band (no dual axes). Night launched in week 9."
+    if "night" in bands:
+        ns = wk_tbl[wk_tbl["hour_band"] == "night"]
+        n_neg = int((ns["cm_post_store"] < 0).sum())
+        if n_neg == len(ns):
+            t_m = f"Night loses money in all {len(ns)} active weeks ({format_inr_indian(float(ns['cm_post_store'].max()), 2)} best)"
+        elif n_neg == 0:
+            t_m = f"Night earns positive margin in all {len(ns)} active weeks (at least {format_inr_indian(float(ns['cm_post_store'].min()), 2, plus=True)})"
+        else:
+            t_m = f"Night loses money in {n_neg} of {len(ns)} active weeks"
+    else:
+        ds = wk_tbl[wk_tbl["hour_band"] == "day"]
+        t_m = f"Day earns at least {format_inr_indian(float(ds['cm_post_store'].min()), 2, plus=True)} every week"
+    c_m = "Weekly margin per order after fixed night store share; red dashed line marks ₹0 break-even."
+    return (fig_o, t_o, c_o), (fig_m, t_m, c_m)

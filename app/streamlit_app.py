@@ -30,6 +30,7 @@ from app.charts import (  # noqa: E402
     PLOTLY_CONFIG,
     make_4a_ci_chart,
     make_city_exploratory_lift_chart,
+    make_delivery_sla_tail_chart,
     make_experiment_effects_charts,
     make_hourly_margin_chart,
     make_hourly_orders_chart,
@@ -39,6 +40,7 @@ from app.charts import (  # noqa: E402
     make_store_density_chart,
     make_weekday_heatmap,
     make_weekly_lift_chart,
+    make_weekly_trend_charts,
 )
 from app.metrics import (  # noqa: E402
     PROC,
@@ -54,7 +56,9 @@ from app.metrics import (  # noqa: E402
     order_margin_breakdown,
     simulate_night_results,
     store_night_breakeven_df,
+    store_night_tier_summary,
     summarize_by_group,
+    weekly_trend_df,
 )
 
 st.set_page_config(
@@ -479,10 +483,32 @@ with tab_decision:
         fig_l, t_l, cap_l = make_weekly_lift_chart(wk_df, height=295)
         render_chart(fig_l, t_l, cap_l, key="dec_weekly_lift")
 
-    # 4. Store density grouped by city
+    # 4. Store density grouped by city + Eternal/Blinkit store-night maturity strip
     be_df = store_night_breakeven_df(store_nights_all, refs["m2_city_hb"], scenario="primary")
     fig_s, t_s, cap_s = make_store_density_chart(be_df, height=450)
     render_chart(fig_s, t_s, cap_s, key="dec_store_density")
+
+    sn_tiers, sn_city_be = store_night_tier_summary(store_nights_all, refs["m2_city_hb"], scenario="primary")
+    sn_chips = [
+        f"<div class='scen-item'><div class='scen-lbl'>All store-nights hitting BE</div>"
+        f"<div class='scen-val' style='color:{'#0F766E' if sn_tiers['pct_hit_be'] >= 50 else '#B91C1C'};'>{sn_tiers['at_or_above_be']} / {sn_tiers['total_store_nights']} ({sn_tiers['pct_hit_be']:.1f}%)</div></div>"
+    ]
+    for cr in sn_city_be.itertuples():
+        col_c = "#0F766E" if cr.pct_hit_be >= 30 else ("#B45309" if cr.pct_hit_be > 0 else "#B91C1C")
+        sn_chips.append(
+            f"<div class='scen-item'><div class='scen-lbl'>{cr.city} nights hitting BE</div>"
+            f"<div class='scen-val' style='color:{col_c};'>{cr.hit_be} / {cr.store_nights} ({cr.pct_hit_be:.1f}%)</div></div>"
+        )
+    st.markdown(
+        "<div class='scen-strip' style='margin:0 0 12px 0;'>" + "".join(sn_chips) + "</div>"
+        f"<div class='chart-caption' style='margin-top:2px;'>Dark-store maturity (primary formula): "
+        f"<b>{sn_tiers['sub_scale_lt30']}</b> sub-scale (&lt;30 orders), "
+        f"<b>{sn_tiers['ramping_30_39']}</b> ramping (30–39), "
+        f"<b>{sn_tiers['near_be_40_to_be']}</b> near break-even (40–BE), "
+        f"<b>{sn_tiers['at_or_above_be']}</b> profitable (≥BE). "
+        f"Night CM is <b>{night_all['cm_pct_gmv']:+.2f}% of gross GMV</b> (take rate {night_all['take_rate_pct']:.1f}%).</div>",
+        unsafe_allow_html=True,
+    )
 
     # 5. What we should do (PROJECTION)
     with st.container(border=True):
@@ -659,6 +685,17 @@ with tab_dashboard:
             help="Share delivered within promised minutes. Night promises 15 min; day promises 10 min.",
         )
         st.caption(f"Delivery promise note: {k['promise_note']}.")
+        # Stripe / Eternal / DoorDash contextual ratio strip (reactive to every filter)
+        cm_col_hex = "#0F766E" if k["cm_pct_gmv"] >= 0 else "#B91C1C"
+        st.markdown(
+            "<div class='scen-strip' style='margin:2px 0 12px 0;'>"
+            f"<div class='scen-item'><div class='scen-lbl'>Take rate (net rev ÷ GMV)</div><div class='scen-val'>{k['take_rate_pct']:.2f}%</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Margin % of gross GMV</div><div class='scen-val' style='color:{cm_col_hex};'>{k['cm_pct_gmv']:+.2f}%</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Speed: P50 / P90 delivery</div><div class='scen-val'>{k['p50_delivered_min']:.1f}m / {k['p90_delivered_min']:.1f}m</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Refund rate (% of GMV)</div><div class='scen-val'>{k['refund_rate_pct']:.2f}%</div></div>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
         dash_view = st.segmented_control(
             "View",
@@ -696,6 +733,17 @@ with tab_dashboard:
             render_chart(f_hm, t_hm, c_hm, key="dash_hr_margin")
             f_wx, t_wx, c_wx = make_weekday_heatmap(filtered, height=300)
             render_chart(f_wx, t_wx, c_wx, key="dash_wx_heatmap")
+            # DoorDash/Uber tail-risk speed chart + Eternal weekly trend (no dual axes)
+            f_sla, t_sla, c_sla = make_delivery_sla_tail_chart(filtered, height=265)
+            render_chart(f_sla, t_sla, c_sla, key="dash_sla_tail")
+            wk_tbl = weekly_trend_df(filtered, scenario=refund_mode)
+            if len(wk_tbl["week_num"].unique()) >= 2:
+                (f_wo, t_wo, c_wo), (f_wm, t_wm, c_wm) = make_weekly_trend_charts(wk_tbl, height=250)
+                wt1, wt2 = st.columns(2)
+                with wt1:
+                    render_chart(f_wo, t_wo, c_wo, key="dash_wk_orders")
+                with wt2:
+                    render_chart(f_wm, t_wm, c_wm, key="dash_wk_margin")
 
         # ---- View 3: Stores and orders (City -> Store -> Order drill-down) ----
         else:
@@ -769,16 +817,35 @@ with tab_dashboard:
                 sn_agg = sn_city.groupby("store_id", as_index=False).agg(sn_cnt=("night_date_ist", "count"), sn_ord=("delivered_night_orders", "sum"))
                 st_df = st_df.merge(sn_agg, on="store_id", how="left")
                 st_df["ord_per_sn"] = np.where(st_df["sn_cnt"].fillna(0) > 0, st_df["sn_ord"] / st_df["sn_cnt"], np.nan)
+                be_map_city = refs["m2_city_hb"][refs["m2_city_hb"]["hour_band"] == "night"].set_index("city")["breakeven_orders_primary"].to_dict()
+                city_be_val = float(be_map_city.get(d_city, 47.0))
+                st_df["status"] = np.where(
+                    ~st_df["night_enabled"],
+                    "Day only",
+                    np.where(
+                        st_df["ord_per_sn"].isna(),
+                        "No night ops",
+                        np.where(
+                            st_df["ord_per_sn"] >= city_be_val,
+                            "At/above BE",
+                            np.where(st_df["ord_per_sn"] >= 40.0, "Near BE", "Sub-scale"),
+                        ),
+                    ),
+                )
                 st_df = st_df.sort_values(["night_enabled", "store_id"], ascending=[False, True]).reset_index(drop=True)
 
                 st_show = pd.DataFrame({
                     "Store": st_df["store_id"],
                     "Night enabled": np.where(st_df["night_enabled"], "Yes", "No"),
+                    "Status": st_df["status"],
                     "Orders": st_df["orders"],
                     "Net GMV (₹)": st_df["net_gmv"].round(0),
                     "Store cost (₹)": st_df["total_store_cost"].round(0),
                     "Margin per order (₹)": st_df["cm_post_store"].round(2),
-                    "Night orders per store-night": st_df["ord_per_sn"].round(1),
+                    "CM % GMV": st_df["cm_pct_gmv"].round(2),
+                    "Night ord/sn": st_df["ord_per_sn"].round(1),
+                    "P90 (m)": st_df["p90_delivered_min"].round(1),
+                    "Refund (%)": st_df["refund_rate_pct"].round(2),
                     "On-time (%)": st_df["on_time_pct"].round(2),
                 })
                 evt = st.dataframe(
@@ -793,7 +860,10 @@ with tab_dashboard:
                         "Net GMV (₹)": st.column_config.NumberColumn(format="₹%.0f"),
                         "Store cost (₹)": st.column_config.NumberColumn(format="₹%.0f"),
                         "Margin per order (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-                        "Night orders per store-night": st.column_config.NumberColumn(format="%.1f"),
+                        "CM % GMV": st.column_config.NumberColumn(format="%.2f%%"),
+                        "Night ord/sn": st.column_config.NumberColumn(format="%.1f"),
+                        "P90 (m)": st.column_config.NumberColumn(format="%.1f"),
+                        "Refund (%)": st.column_config.NumberColumn(format="%.2f%%"),
                         "On-time (%)": st.column_config.NumberColumn(format="%.2f%%"),
                     },
                 )

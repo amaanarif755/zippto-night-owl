@@ -300,16 +300,20 @@ def compute_kpis(df: pd.DataFrame, scenario: str = "primary") -> dict:
             "avg_packaging_cost": np.nan,
             "avg_store_cost": np.nan,
             "total_store_cost": 0.0,
-            "cm_before_store_per_order": np.nan,
-            "cm_after_store_per_order": np.nan,
-            "total_cm_after_store": 0.0,
-            "unique_customers": 0,
-            "repeat_customers": 0,
-            "repeat_rate_pct": np.nan,
-            "on_time_pct": np.nan,
-            "avg_promised_min": np.nan,
-            "avg_delivered_min": np.nan,
-            "has_night": False,
+        "cm_before_store_per_order": np.nan,
+        "cm_after_store_per_order": np.nan,
+        "total_cm_after_store": 0.0,
+        "take_rate_pct": np.nan,
+        "cm_pct_gmv": np.nan,
+        "unique_customers": 0,
+        "repeat_customers": 0,
+        "repeat_rate_pct": np.nan,
+        "on_time_pct": np.nan,
+        "avg_promised_min": np.nan,
+        "avg_delivered_min": np.nan,
+        "p50_delivered_min": np.nan,
+        "p90_delivered_min": np.nan,
+        "has_night": False,
             "has_day": False,
             "promise_note": "No matching orders",
         }
@@ -332,12 +336,19 @@ def compute_kpis(df: pd.DataFrame, scenario: str = "primary") -> dict:
     else:
         promise_note = "Day promise: 10 min (night orders promise 15 min)"
 
+    dm_valid = df["delivered_minutes"].dropna().to_numpy(dtype=np.float64)
+    p50_dm = float(np.percentile(dm_valid, 50)) if len(dm_valid) > 0 else np.nan
+    p90_dm = float(np.percentile(dm_valid, 90)) if len(dm_valid) > 0 else np.nan
+    total_net_rev = float(df["net_revenue"].sum())
+
     return {
         "orders": orders,
         "gross_gmv": gross_gmv,
         "refund_gmv": refund_gmv,
         "net_gmv": net_gmv,
         "refund_rate_pct": 100.0 * refund_gmv / gross_gmv if gross_gmv > 0 else np.nan,
+        "take_rate_pct": 100.0 * total_net_rev / gross_gmv if gross_gmv > 0 else np.nan,
+        "cm_pct_gmv": 100.0 * total_cm_post / gross_gmv if gross_gmv > 0 else np.nan,
         "aov_gross": gross_gmv / orders,
         "avg_discount": float(df["discount"].mean()),
         "avg_delivery_fee": float(df["delivery_fee"].mean()),
@@ -355,6 +366,8 @@ def compute_kpis(df: pd.DataFrame, scenario: str = "primary") -> dict:
         "on_time_pct": 100.0 * float(df["is_on_time"].mean()),
         "avg_promised_min": float(df["promised_minutes"].mean()),
         "avg_delivered_min": float(df["delivered_minutes"].mean()),
+        "p50_delivered_min": p50_dm,
+        "p90_delivered_min": p90_dm,
         "has_night": has_night,
         "has_day": has_day,
         "promise_note": promise_note,
@@ -405,5 +418,63 @@ def summarize_by_group(
     agg["cm_post_store"] = agg["total_cm_post"] / agg["orders"]
     agg["on_time_pct"] = 100.0 * agg["on_time_orders"] / agg["orders"]
     agg["refund_rate_pct"] = 100.0 * agg["refund_gmv"] / agg["gross_gmv"]
+    agg["take_rate_pct"] = 100.0 * agg["total_net_rev"] / agg["gross_gmv"]
+    agg["cm_pct_gmv"] = 100.0 * agg["total_cm_post"] / agg["gross_gmv"]
     agg["repeat_rate_pct"] = 100.0 * agg["repeat_customers"] / agg["unique_customers"]
+    p90_grp = (
+        df.groupby(group_cols, observed=True)["delivered_minutes"]
+        .quantile(0.90)
+        .reset_index(name="p90_delivered_min")
+    )
+    agg = agg.merge(p90_grp, on=group_cols, how="left")
     return agg
+
+
+def store_night_tier_summary(
+    store_nights: pd.DataFrame, m2_city_hb: pd.DataFrame, scenario: str = "primary"
+) -> tuple[dict, pd.DataFrame]:
+    """Eternal/Blinkit-style dark-store throughput maturity tiers across store-nights."""
+    be_col = {
+        "primary": "breakeven_orders_primary",
+        "ref22": "breakeven_orders_ref22",
+        "ref100": "breakeven_orders_ref100",
+    }[scenario]
+    be_map = (
+        m2_city_hb[m2_city_hb["hour_band"] == "night"]
+        .set_index("city")[be_col]
+        .to_dict()
+    )
+    sn = store_nights.copy()
+    sn["be"] = sn["city"].map(be_map)
+    sn["hit_be"] = sn["delivered_night_orders"] >= sn["be"]
+    tot_sn = int(len(sn))
+    tiers = {
+        "total_store_nights": tot_sn,
+        "sub_scale_lt30": int((sn["delivered_night_orders"] < 30).sum()),
+        "ramping_30_39": int(((sn["delivered_night_orders"] >= 30) & (sn["delivered_night_orders"] < 40)).sum()),
+        "near_be_40_to_be": int(((sn["delivered_night_orders"] >= 40) & (~sn["hit_be"])).sum()),
+        "at_or_above_be": int(sn["hit_be"].sum()),
+        "pct_hit_be": (100.0 * float(sn["hit_be"].mean())) if tot_sn > 0 else np.nan,
+    }
+    by_city = (
+        sn.groupby("city", as_index=False)
+        .agg(
+            store_nights=("night_date_ist", "count"),
+            hit_be=("hit_be", "sum"),
+            avg_orders=("delivered_night_orders", "mean"),
+            be_target=("be", "mean"),
+        )
+    )
+    by_city["hit_be"] = by_city["hit_be"].astype(int)
+    by_city["pct_hit_be"] = 100.0 * by_city["hit_be"] / by_city["store_nights"]
+    by_city = by_city.sort_values("pct_hit_be", ascending=False).reset_index(drop=True)
+    return tiers, by_city
+
+
+def weekly_trend_df(df: pd.DataFrame, scenario: str = "primary") -> pd.DataFrame:
+    """Weekly order volume, margin per order, and P90 speed by hour band."""
+    if df.empty:
+        return pd.DataFrame()
+    return summarize_by_group(df, ["week_num", "hour_band"], scenario=scenario).sort_values(
+        ["week_num", "hour_band"]
+    ).reset_index(drop=True)
