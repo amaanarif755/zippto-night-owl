@@ -287,20 +287,22 @@ zippto-night-owl/
 │   └── 04_experiment.sql          # 42,000-user ITT tables (zero-order users retained)
 ├── analysis/
 │   ├── experiment.py              # Balance, Welch t / z, B=5,000 bootstrap, novelty, Holm cities
-│   └── bonus_4a_spillover.py      # Bonus 4A: randomised ITT vs exact-stratum matched DiD
+│   ├── bonus_4a_spillover.py      # Bonus 4A: randomised ITT vs exact-stratum matched DiD
+│   └── bonus_4b_forecast.py       # Bonus 4B: rolling-backtest 4-week night demand forecast
 ├── src/
 │   ├── run_cleaning.py            # Builds DuckDB + cleaning_log.csv + Parquets
 │   ├── run_m2_m3.py               # Exports m2_*.csv + m3_answers.json
 │   ├── export_dashboard_data.py   # Exports compact Parquet (DOUBLE casts, pre-allocated store cost)
-│   ├── generate_report_charts.py  # Matplotlib charts (fig1–fig4) for PDF report
-│   └── build_report.py            # Generates CFO memo (1 p) + full report (12 p) in MD/HTML/PDF
+│   ├── generate_report_charts.py  # Matplotlib charts (fig1–fig5) for PDF report
+│   └── build_report.py            # Generates CFO memo (1 p) + full report (13 p) in MD/HTML/PDF
 ├── app/
 │   ├── metrics.py                 # Pure pandas KPIs, filters, Indian formatting, simulator engine
 │   ├── charts.py                  # Shared Plotly theme + all charts (no dual axes / pies / 3D)
+│   ├── ask_data.py                # Bonus 4C: allowlisted router + Auto-detect BYO key (no SQL/code)
 │   └── streamlit_app.py           # 5-tab UI: Decision, Dashboard, Experiment, Simulator, Answers
 ├── data/processed/                # Compact committed outputs (NO raw data, NO .duckdb)
 ├── report/                        # CFO memo & full report (MD/HTML/PDF) + PNG previews
-├── tests/                         # 55 pytest checks across 8 modules (incl. fresh-from-raw DuckDB)
+├── tests/                         # 63 pytest checks across 9 modules (incl. fresh-from-raw DuckDB)
 ├── decisions.md                   # Definitions D1–D6, cleaning log, and AI judgment history
 └── requirements.txt               # Exact pinned dependencies for Streamlit Cloud
 ```
