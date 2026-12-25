@@ -195,7 +195,7 @@ Assigned on `28 Sep 2026`: **`21,098` `free_delivery`** vs **`20,902` `control`*
 - **Bonus 4C — Safe "Ask the Data" Chat (`Answers and data → Ask the data (4C)`):**
   - Implemented in [app/ask_data.py](app/ask_data.py) with **zero DuckDB, zero `eval`/`exec`, and zero LLM-written SQL/code**.
   - Every query maps strictly to a **13-metric JSON allowlist** calling `app/metrics.py` directly, displays `Metric`, `Filters`, `Source`, and `Mode` under every answer, and plainly refuses out-of-scope prompts.
-  - **Works 100% offline** via 8 preset buttons + deterministic local router. Judges can **optionally connect their own Gemini (`gemini-2.5-flash`) or OpenAI (`gpt-4o-mini`) API key** in a masked session-only field (never logged, saved to disk, or committed; capped at `15` calls/session).
+  - **Works 100% offline** via 8 preset buttons + deterministic local router. Judges can **optionally connect their own API key** via an **Auto-detect dropdown** covering **Gemini** (`gemini-2.5-flash`), **OpenAI** (`gpt-4o-mini`), **Claude** (`claude-haiku-4-5`), **Groq** (`llama-3.3-70b-versatile`), **OpenRouter**, **DeepSeek**, **Mistral**, or any **Custom** HTTPS OpenAI-compatible URL — masked session-only field, editable model override, never logged/saved/committed, capped at `15` calls/session.
 
 ![Bonus 4B 4-Week Night Demand Forecast](report/assets/dash_forecast_4b.png)
 
@@ -219,7 +219,7 @@ flowchart LR
     D --> I["src/build_report.py<br/>1-p CFO Memo + 13-p Report PDF"]
     E --> I
     F --> I
-    A -. "fresh-from-raw checks<br/>(:memory: DuckDB)" .-> J["tests/<br/>62 pytest checks"]
+    A -. "fresh-from-raw checks<br/>(:memory: DuckDB)" .-> J["tests/<br/>63 pytest checks"]
 ```
 
 ---
@@ -271,7 +271,7 @@ streamlit run app/streamlit_app.py
    python src/export_dashboard_data.py
    python src/generate_report_charts.py
    python src/build_report.py       # uses headless Chrome/Edge
-   pytest -v                        # 62 passed
+   pytest -v                        # 63 passed
    ```
 
 <details>
@@ -307,5 +307,5 @@ zippto-night-owl/
 
 </details>
 
-### Test Suite — `62` Checks Across `9` Modules
-`test_cleaning.py` (10) · `test_m2_m3.py` (6) · `test_experiment.py` (6) · `test_dashboard.py` (15) · `test_simulator.py` (5) · `test_verified_numbers.py` (8, recomputes metrics fresh from `data/raw/` in `:memory:` DuckDB + guards README numbers) · `test_bonus_4a.py` (3) · `test_exec_pulse.py` (2) · `test_bonus_4b_4c.py` (7, incl. 10-question 4C suite, AST safety, allowlist/redaction, and 4B backtest checks).
+### Test Suite — `63` Checks Across `9` Modules
+`test_cleaning.py` (10) · `test_m2_m3.py` (6) · `test_experiment.py` (6) · `test_dashboard.py` (15) · `test_simulator.py` (5) · `test_verified_numbers.py` (8, recomputes metrics fresh from `data/raw/` in `:memory:` DuckDB + guards README numbers) · `test_bonus_4a.py` (3) · `test_exec_pulse.py` (2) · `test_bonus_4b_4c.py` (8, incl. 10-question 4C suite, provider auto-detect + HTTPS guard, AST safety, redaction, and 4B backtest checks).

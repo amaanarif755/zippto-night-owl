@@ -14,8 +14,10 @@ if str(ROOT) not in sys.path:
 
 from app.ask_data import (
     _sanitize_key,
+    detect_provider,
     execute_intent,
     parse_intent_local,
+    route_with_llm,
     validate_intent,
 )
 from app.metrics import (
@@ -123,6 +125,21 @@ def test_4c_validation_and_key_sanitization():
     secret = "AIzaSyFAKEKEY1234567890"
     assert secret not in _sanitize_key(f"Failed for {secret}", secret)
     assert secret[:8] not in _sanitize_key(f"Prefix {secret[:8]} leaked", secret)
+
+
+def test_4c_provider_auto_detect_and_https_guard():
+    assert detect_provider("AIzaSyABC123") == "Gemini"
+    assert detect_provider("sk-ant-api03-ABC") == "Claude"
+    assert detect_provider("gsk_ABC123") == "Groq"
+    assert detect_provider("sk-or-v1-ABC") == "OpenRouter"
+    assert detect_provider("sk-proj-ABC") == "OpenAI"
+    assert detect_provider("sk-ABC") == "OpenAI"
+
+    # Custom endpoint must strictly require https:// (reject http:// / file://)
+    with pytest.raises(RuntimeError, match="https://"):
+        route_with_llm("hello", "Custom", "sk-test", model="test-model", custom_url="http://localhost:8000/v1")
+    with pytest.raises(ValueError, match="model name"):
+        route_with_llm("hello", "Custom", "sk-test", model="", custom_url="https://api.example.com/v1")
 
 
 def test_4c_ten_questions_eight_in_scope_two_out_of_scope():

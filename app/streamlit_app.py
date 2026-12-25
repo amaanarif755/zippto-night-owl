@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Guard against Streamlit Cloud hot-reload keeping an older cached submodule after git push.
+# Guard against Streamlit Cloud hot-reload keeping older cached submodules after git push.
+import app.ask_data as _ask_mod  # noqa: E402
+if not hasattr(_ask_mod, "detect_provider"):
+    importlib.reload(_ask_mod)
 import app.charts as _charts_mod  # noqa: E402
 if not hasattr(_charts_mod, "make_forecast_trajectory_chart"):
     importlib.reload(_charts_mod)
@@ -30,6 +33,8 @@ from app.ask_data import (  # noqa: E402
     MAX_LLM_REQUESTS_PER_SESSION,
     PRESET_QUESTIONS,
     PROVIDER_MODELS,
+    PROVIDER_OPTIONS,
+    detect_provider,
     execute_intent,
     parse_intent_local,
     route_with_llm,
@@ -1401,7 +1406,11 @@ with tab_data:
         st.session_state.setdefault("ask_history", [])
         st.session_state.setdefault("ask_llm_calls", 0)
         st.session_state.setdefault("ask_byo_key", "")
-        st.session_state.setdefault("ask_provider", "Gemini")
+        st.session_state.setdefault("ask_provider", "Auto-detect")
+        if st.session_state["ask_provider"] not in PROVIDER_OPTIONS:
+            st.session_state["ask_provider"] = "Auto-detect"
+        st.session_state.setdefault("ask_model_override", "")
+        st.session_state.setdefault("ask_custom_url", "")
 
         st.markdown("<div class='section-head'>Ask the data (Bonus 4C)</div>", unsafe_allow_html=True)
         st.markdown(
@@ -1415,45 +1424,84 @@ with tab_data:
         secret_key_available = False
         secret_provider = None
         try:
-            if "GEMINI_API_KEY" in st.secrets and st.secrets["GEMINI_API_KEY"]:
-                secret_key_available = True
-                secret_provider = "Gemini"
-            elif "OPENAI_API_KEY" in st.secrets and st.secrets["OPENAI_API_KEY"]:
-                secret_key_available = True
-                secret_provider = "OpenAI"
+            for env_name, p_name in [
+                ("GEMINI_API_KEY", "Gemini"),
+                ("OPENAI_API_KEY", "OpenAI"),
+                ("ANTHROPIC_API_KEY", "Claude"),
+                ("GROQ_API_KEY", "Groq"),
+                ("OPENROUTER_API_KEY", "OpenRouter"),
+            ]:
+                if env_name in st.secrets and st.secrets[env_name]:
+                    secret_key_available = True
+                    secret_provider = p_name
+                    break
         except Exception:
             pass
 
-        active_key = st.session_state["ask_byo_key"].strip()
-        active_prov = st.session_state["ask_provider"]
-        if not active_key and secret_key_available and secret_provider:
-            active_key = str(st.secrets[f"{secret_provider.upper()}_API_KEY"]).strip()
-            active_prov = secret_provider
-
         with st.expander("Optional: Connect your own LLM API key (never saved to disk)", expanded=False):
-            kc1, kc2, kc3 = st.columns([1.0, 2.0, 0.9], vertical_alignment="bottom")
-            kc1.segmented_control(
+            kc1, kc2, kc3 = st.columns([1.25, 1.95, 0.75], vertical_alignment="bottom")
+            kc1.selectbox(
                 "Provider",
-                options=list(PROVIDER_MODELS.keys()),
-                selection_mode="single",
-                required=True,
+                options=PROVIDER_OPTIONS,
                 key="ask_provider",
+                help="Auto-detects Gemini (AIza), Claude (sk-ant-), Groq (gsk_), OpenRouter (sk-or-), and OpenAI (sk-).",
             )
             kc2.text_input(
-                f"{st.session_state['ask_provider']} API key (session only)",
+                "API key (session only)",
                 type="password",
-                placeholder="Paste key here — cleared on refresh or Clear key",
+                placeholder="Paste key — auto-detected & cleared on refresh",
                 key="ask_byo_key",
             )
             def _clear_key() -> None:
                 st.session_state["ask_byo_key"] = ""
+                st.session_state["ask_model_override"] = ""
             kc3.button("Clear key", on_click=_clear_key, width="stretch", key="ask_clear_key")
-            st.caption(
-                f"Model: `{PROVIDER_MODELS[st.session_state['ask_provider']]}` · "
-                f"Session LLM calls used: **{st.session_state['ask_llm_calls']} / {MAX_LLM_REQUESTS_PER_SESSION}**. "
-                "Keys stay strictly in browser session memory and are never logged, written to disk, or committed. "
-                "Without a key (or once capped), the offline local router & presets still answer instantly."
+
+            typed_key = st.session_state["ask_byo_key"].strip()
+            sel_prov = st.session_state["ask_provider"]
+            resolved_prov = detect_provider(typed_key) if (sel_prov == "Auto-detect" and typed_key) else (
+                sel_prov if sel_prov != "Auto-detect" else "Gemini"
             )
+            default_mdl = PROVIDER_MODELS.get(resolved_prov, "")
+
+            mc_l, mc_r = st.columns([1.25, 1.95])
+            mc_l.text_input(
+                "Model (optional override)",
+                placeholder=default_mdl or "e.g. llama-3.3-70b-versatile",
+                key="ask_model_override",
+                help="Leave blank to use the provider's default lightweight model.",
+            )
+            if sel_prov == "Custom":
+                mc_r.text_input(
+                    "OpenAI-compatible HTTPS URL",
+                    placeholder="https://api.together.xyz/v1/chat/completions",
+                    key="ask_custom_url",
+                )
+            elif typed_key:
+                mc_r.markdown(
+                    f"<div style='padding-top:26px;'><span class='pill-gain'>Detected: {resolved_prov} · {st.session_state['ask_model_override'].strip() or default_mdl}</span></div>",
+                    unsafe_allow_html=True,
+                )
+            st.caption(
+                "Supports **Auto-detect**, **Gemini**, **OpenAI**, **Claude**, **Groq**, **OpenRouter**, **DeepSeek**, **Mistral**, and any **Custom** HTTPS OpenAI-compatible URL. "
+                f"Session LLM calls used: **{st.session_state['ask_llm_calls']} / {MAX_LLM_REQUESTS_PER_SESSION}**. "
+                "Keys stay strictly in browser session memory and are never logged, written to disk, or committed."
+            )
+
+        active_key = st.session_state["ask_byo_key"].strip()
+        active_prov = st.session_state["ask_provider"]
+        active_model = st.session_state["ask_model_override"].strip() or None
+        active_custom_url = st.session_state["ask_custom_url"].strip() or None
+        if not active_key and secret_key_available and secret_provider:
+            env_lookup = {
+                "Gemini": "GEMINI_API_KEY",
+                "OpenAI": "OPENAI_API_KEY",
+                "Claude": "ANTHROPIC_API_KEY",
+                "Groq": "GROQ_API_KEY",
+                "OpenRouter": "OPENROUTER_API_KEY",
+            }
+            active_key = str(st.secrets[env_lookup[secret_provider]]).strip()
+            active_prov = secret_provider
 
         def _handle_ask(q_text: str) -> None:
             q_clean = q_text.strip()
@@ -1462,9 +1510,11 @@ with tab_data:
             use_llm = bool(active_key) and (st.session_state["ask_llm_calls"] < MAX_LLM_REQUESTS_PER_SESSION)
             if use_llm:
                 st.session_state["ask_llm_calls"] += 1
+                shown_prov = detect_provider(active_key) if active_prov == "Auto-detect" else active_prov
+                shown_mdl = active_model or PROVIDER_MODELS.get(shown_prov, "custom")
                 try:
-                    intent = route_with_llm(q_clean, active_prov, active_key)
-                    mode_lbl = f"{active_prov} ({PROVIDER_MODELS[active_prov]}) · allowlisted JSON"
+                    intent = route_with_llm(q_clean, active_prov, active_key, model=active_model, custom_url=active_custom_url)
+                    mode_lbl = f"{shown_prov} ({shown_mdl}) · allowlisted JSON"
                 except Exception as exc:
                     intent = parse_intent_local(q_clean)
                     mode_lbl = f"Local router fallback ({exc})"

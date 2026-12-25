@@ -59,7 +59,39 @@ ALLOWED_SCENARIOS = ("primary", "ref22", "ref100")
 PROVIDER_MODELS = {
     "Gemini": "gemini-2.5-flash",
     "OpenAI": "gpt-4o-mini",
+    "Claude": "claude-haiku-4-5",
+    "Groq": "llama-3.3-70b-versatile",
+    "OpenRouter": "openai/gpt-4o-mini",
+    "DeepSeek": "deepseek-chat",
+    "Mistral": "mistral-small-latest",
+    "Custom": "",
 }
+
+PROVIDER_OPTIONS = ["Auto-detect", *PROVIDER_MODELS.keys()]
+
+OPENAI_COMPAT_URLS = {
+    "OpenAI": "https://api.openai.com/v1/chat/completions",
+    "Groq": "https://api.groq.com/openai/v1/chat/completions",
+    "OpenRouter": "https://openrouter.ai/api/v1/chat/completions",
+    "DeepSeek": "https://api.deepseek.com/chat/completions",
+    "Mistral": "https://api.mistral.ai/v1/chat/completions",
+}
+
+
+def detect_provider(api_key: str) -> str:
+    """Detect common LLM provider from API key prefix (defaults to OpenAI for generic sk-)."""
+    k = (api_key or "").strip()
+    if k.startswith("AIza"):
+        return "Gemini"
+    if k.startswith("sk-ant-"):
+        return "Claude"
+    if k.startswith("gsk_"):
+        return "Groq"
+    if k.startswith("sk-or-"):
+        return "OpenRouter"
+    if k.startswith("sk-"):
+        return "OpenAI"
+    return "OpenAI"
 
 PRESET_QUESTIONS = [
     ("Night margin per order", "What is the contribution margin per order for night orders since launch?"),
@@ -302,15 +334,25 @@ def _extract_json(text: str) -> dict[str, Any]:
     return json.loads(m.group(0))
 
 
-def route_with_llm(question: str, provider: str, api_key: str, model: str | None = None, timeout: int = 15) -> dict[str, Any]:
-    """Call Gemini or OpenAI REST endpoint using stdlib urllib ONLY to obtain a strict JSON intent."""
+def route_with_llm(
+    question: str,
+    provider: str,
+    api_key: str,
+    model: str | None = None,
+    custom_url: str | None = None,
+    timeout: int = 15,
+) -> dict[str, Any]:
+    """Call popular LLM REST endpoints using stdlib urllib ONLY to obtain a strict JSON intent."""
     if not api_key or not api_key.strip():
         raise ValueError("No API key provided")
     key = api_key.strip()
-    mdl = (model or PROVIDER_MODELS.get(provider, "")).strip()
+    prov = detect_provider(key) if provider == "Auto-detect" else provider
+    mdl = (model or PROVIDER_MODELS.get(prov, "")).strip()
+    if not mdl:
+        raise ValueError(f"Please enter a model name for {prov}.")
 
     try:
-        if provider == "Gemini":
+        if prov == "Gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent?key={key}"
             payload = {
                 "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
@@ -328,8 +370,38 @@ def route_with_llm(question: str, provider: str, api_key: str, model: str | None
             txt = body["candidates"][0]["content"]["parts"][0]["text"]
             return validate_intent(_extract_json(txt))
 
-        if provider == "OpenAI":
-            url = "https://api.openai.com/v1/chat/completions"
+        if prov == "Claude":
+            url = "https://api.anthropic.com/v1/messages"
+            payload = {
+                "model": mdl,
+                "max_tokens": 256,
+                "temperature": 0,
+                "system": SYSTEM_PROMPT,
+                "messages": [{"role": "user", "content": question}],
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-api-key": key,
+                    "anthropic-version": "2023-06-01",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            txt = body["content"][0]["text"]
+            return validate_intent(_extract_json(txt))
+
+        if prov in OPENAI_COMPAT_URLS or prov == "Custom":
+            if prov == "Custom":
+                base = (custom_url or "").strip().rstrip("/")
+                if not base.startswith("https://"):
+                    raise ValueError("Custom endpoint URL must start with https://")
+                url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+            else:
+                url = OPENAI_COMPAT_URLS[prov]
             payload = {
                 "model": mdl,
                 "messages": [
@@ -338,8 +410,10 @@ def route_with_llm(question: str, provider: str, api_key: str, model: str | None
                 ],
                 "temperature": 0,
                 "max_tokens": 256,
-                "response_format": {"type": "json_object"},
             }
+            # OpenAI supports strict json_object mode natively; others accept prompt-guided JSON cleanly
+            if prov in {"OpenAI", "Groq", "DeepSeek"}:
+                payload["response_format"] = {"type": "json_object"}
             req = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
@@ -354,11 +428,13 @@ def route_with_llm(question: str, provider: str, api_key: str, model: str | None
             txt = body["choices"][0]["message"]["content"]
             return validate_intent(_extract_json(txt))
 
-        raise ValueError(f"Unsupported provider: {provider}")
+        raise ValueError(f"Unsupported provider: {prov}")
     except urllib.error.HTTPError as e:
-        raise RuntimeError(_sanitize_key(f"{provider} HTTP {e.code} — check your key or quota.", key)) from None
+        raise RuntimeError(_sanitize_key(f"{prov} HTTP {e.code} — check your key, model, or quota.", key)) from None
+    except ValueError as e:
+        raise RuntimeError(_sanitize_key(str(e), key)) from None
     except Exception as e:
-        raise RuntimeError(_sanitize_key(f"{provider} call failed ({type(e).__name__}).", key)) from None
+        raise RuntimeError(_sanitize_key(f"{prov} call failed ({type(e).__name__}).", key)) from None
 
 
 def execute_intent(
