@@ -232,6 +232,7 @@ st.markdown(
         background: #FFFFFF; border-color: #E2E8F0 !important; border-radius: 8px !important;
     }
     [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
+    [data-testid="stPopoverBody"] { max-height: 75vh; overflow-y: auto; }
 
     /* Responsive layout */
     @media (max-width: 900px) {
@@ -435,19 +436,44 @@ def apply_sim_preset(fee: int, refund_mode: str, stores: dict[str, int], ret_pct
 # ---------------------------------------------------------------------------
 # Consistent, compact header on every tab
 # ---------------------------------------------------------------------------
-st.markdown(
-    "<div class='hdr-wrap'>"
-    "<h1 class='app-title'>Zippto Night Owl</h1>"
-    "<div class='app-sub'>Night = 00:00–04:00 IST, 28 Sep to 22 Nov 2026</div>"
-    "</div>"
-    "<div class='meta-strip'>"
-    f"<span class='meta-chip meta-chip-night'>Delivered: {len(orders_all):,} orders (16 weeks)</span>"
-    f"<span class='meta-chip'>Since launch: {int(orders_all['is_since_launch'].sum()):,} orders</span>"
-    "<span class='meta-chip'>4 cities · 16 night stores · 896 store-nights</span>"
-    "<span class='meta-chip'>Experiment: 42,000 assigned users</span>"
-    "</div>",
-    unsafe_allow_html=True,
-)
+hdr_l, hdr_r = st.columns([4.2, 1.15], vertical_alignment="bottom")
+with hdr_l:
+    st.markdown(
+        "<div class='hdr-wrap'>"
+        "<h1 class='app-title'>Zippto Night Owl</h1>"
+        "<div class='app-sub'>Night = 00:00–04:00 IST, 28 Sep to 22 Nov 2026</div>"
+        "</div>"
+        "<div class='meta-strip'>"
+        f"<span class='meta-chip meta-chip-night'>Delivered: {len(orders_all):,} orders (16 weeks)</span>"
+        f"<span class='meta-chip'>Since launch: {int(orders_all['is_since_launch'].sum()):,} orders</span>"
+        "<span class='meta-chip'>4 cities · 16 night stores · 896 store-nights</span>"
+        "<span class='meta-chip'>Experiment: 42,000 assigned users</span>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+with hdr_r:
+    with st.popover("Guide & glossary", width="stretch"):
+        st.markdown("**Where to look (30-second tour)**")
+        st.markdown(
+            "- **Decision:** The answer, 3 evidence charts, the plan, and PDF downloads.\n"
+            "- **Dashboard:** Filter by city, hour, or week; drill down to a single order.\n"
+            "- **Experiment:** Did free delivery work? Plus daytime spillover (**4A**).\n"
+            "- **Simulator:** Test store cuts & fees, plus 4-week demand forecast (**4B**).\n"
+            "- **Answers and data:** All 12 Qs + SQL, cleaning log, and Ask-the-data chat (**4C**)."
+        )
+        st.divider()
+        st.markdown("**Plain-English glossary**")
+        st.markdown(
+            "- **GMV:** Total item value ordered (before refunds).\n"
+            "- **AOV:** Average order value (`GMV ÷ orders`).\n"
+            "- **Margin / CM:** Left after discount, rider, pack & store cost.\n"
+            "- **Break-even (BE):** Orders/store-night needed to hit ₹0.\n"
+            "- **ord/sn:** Night orders per store per night.\n"
+            "- **P50 / P90:** Median & slowest-10% delivery time.\n"
+            "- **ITT (per user):** Keeps 0-order users for a fair A/B test.\n"
+            "- **95% CI / p-value:** Likely range; `p < 0.05` = unlikely luck.\n"
+            "- **MAE / MAPE:** Forecast miss in orders/day and %."
+        )
 
 # Five short, plain-English tabs
 tab_decision, tab_dashboard, tab_experiment, tab_simulator, tab_data = st.tabs([
@@ -486,7 +512,7 @@ with tab_decision:
         unsafe_allow_html=True,
     )
 
-    # 2. Four headline metric cards
+    # 2. Four headline metric cards (clean native cards + plain 1-line summary — zero misleading ↑ arrows)
     dc1, dc2, dc3, dc4 = st.columns(4)
     dc1.metric(
         "Margin before store cost",
@@ -511,6 +537,15 @@ with tab_decision:
         f"{wk8['lift_pct']:+.2f}%",
         border=True,
         help=f"No measurable lift. Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%.",
+    )
+    st.markdown(
+        "<div class='chart-caption' style='margin:2px 0 8px 0;'>"
+        "<b style='color:#0F766E;'>Positive before store cost</b> in all 4 cities &nbsp;·&nbsp; "
+        "Fixed cost = <b>₹2,300 ÷ 32.7 ord/sn</b> &nbsp;·&nbsp; "
+        "<b style='color:#B91C1C;'>Free delivery lost money</b> (p = 0.0204, pre-store &amp; pre-refund) &nbsp;·&nbsp; "
+        "<b>Week 8:</b> no measurable lift."
+        "</div>",
+        unsafe_allow_html=True,
     )
 
     # 3. Margin bridge & weekly novelty lift side by side
@@ -596,9 +631,10 @@ with tab_decision:
     # Compact pointer to all 3 bonus modules
     st.markdown(
         "<div class='meta-strip' style='margin-top:10px;'>"
-        "<span class='meta-chip'><b>Bonus 4A:</b> Daytime spillover → Experiment</span>"
-        "<span class='meta-chip'><b>Bonus 4B:</b> 4-week forecast → Simulator</span>"
-        "<span class='meta-chip meta-chip-night'><b>Bonus 4C:</b> Ask the data (offline or BYO key) → Answers and data</span>"
+        "<span class='meta-chip'><b>Try next →</b></span>"
+        "<span class='meta-chip'><b>Bonus 4A:</b> Daytime spillover → <i>Experiment</i></span>"
+        "<span class='meta-chip'><b>Bonus 4B:</b> 4-week forecast → <i>Simulator</i></span>"
+        "<span class='meta-chip meta-chip-night'><b>Bonus 4C:</b> Ask the data (offline or your own API key) → <i>Answers and data</i></span>"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -608,6 +644,7 @@ with tab_decision:
 # TAB 2: DASHBOARD (filters live ONLY here)
 # ===========================================================================
 with tab_dashboard:
+    st.caption("Pick a city, hour band, or week below to explore — then open **Stores and orders** to click down to a single receipt.")
     with st.container(border=True):
         f_top_l, f_top_r = st.columns([2.2, 1.0], vertical_alignment="bottom")
         with f_top_l:
@@ -738,10 +775,10 @@ with tab_dashboard:
         cm_col_hex = "#0F766E" if k["cm_pct_gmv"] >= 0 else "#B91C1C"
         st.markdown(
             "<div class='scen-strip' style='margin:2px 0 12px 0;'>"
-            f"<div class='scen-item'><div class='scen-lbl'>Take rate (net rev ÷ GMV)</div><div class='scen-val'>{k['take_rate_pct']:.2f}%</div></div>"
-            f"<div class='scen-item'><div class='scen-lbl'>Margin % of gross GMV</div><div class='scen-val' style='color:{cm_col_hex};'>{k['cm_pct_gmv']:+.2f}%</div></div>"
-            f"<div class='scen-item'><div class='scen-lbl'>Speed: P50 / P90 delivery</div><div class='scen-val'>{k['p50_delivered_min']:.1f}m / {k['p90_delivered_min']:.1f}m</div></div>"
-            f"<div class='scen-item'><div class='scen-lbl'>Refund rate (% of GMV)</div><div class='scen-val'>{k['refund_rate_pct']:.2f}%</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Share Zippto keeps (take rate)</div><div class='scen-val'>{k['take_rate_pct']:.2f}%</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Profit % of order value (CM)</div><div class='scen-val' style='color:{cm_col_hex};'>{k['cm_pct_gmv']:+.2f}%</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Typical / slowest 10% (P50 / P90)</div><div class='scen-val'>{k['p50_delivered_min']:.1f}m / {k['p90_delivered_min']:.1f}m</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Refunds (% of order value)</div><div class='scen-val'>{k['refund_rate_pct']:.2f}%</div></div>"
             "</div>",
             unsafe_allow_html=True,
         )
@@ -999,6 +1036,7 @@ with tab_experiment:
     itt_m = itt_raw.set_index("metric")
 
     # Verdict hero
+    st.caption("Compares **21,098 users** offered ₹0 night delivery vs **20,902** who paid ₹25 — keeping users with zero orders so the test stays fair.")
     st.markdown(
         f"<div class='hero-loss'>"
         f"<div class='dec-headline'>Verdict: End free night delivery and restore the ₹25 fee.</div>"
@@ -1219,6 +1257,7 @@ with tab_simulator:
     )
 
     if sim_mode == "4-week forecast (4B)" and refs["bonus_4b"]:
+        st.caption("Predicts daily night orders for 23 Nov – 20 Dec 2026 from the last 8 weeks — tested on past weeks first (never random splits).")
         b4b = refs["bonus_4b"]
         tot_b = b4b["totals"]
         win_row = [r for r in b4b["model_comparison"] if r["is_winner"]][0]
@@ -1403,6 +1442,7 @@ with tab_data:
     )
 
     if data_mode == "Ask the data (4C)":
+        st.caption("Click any question button below (no API key needed) — or expand the optional box to connect your own LLM key.")
         st.session_state.setdefault("ask_history", [])
         st.session_state.setdefault("ask_llm_calls", 0)
         st.session_state.setdefault("ask_byo_key", "")
@@ -1578,6 +1618,7 @@ with tab_data:
             "**Refused:** Unrelated topics, competitor financials, secrets, or SQL/code generation."
         )
     else:
+        st.caption("All 12 competition answers with exact SQL queries, our data-cleaning log, and honest AI judgment notes — click any row to view its SQL.")
         m3_rows, m3_csv = build_m3_answer_rows(refs["m3"], orders_all)
 
         # Top download strip
