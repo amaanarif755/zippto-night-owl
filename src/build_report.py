@@ -873,38 +873,38 @@ def build_all() -> None:
 <ul>{lim_li}</ul>
 
 <h2>7. AI Judgment Log (M7)</h2>
-<p>This project used a two-AI workflow under author direction: <b>Antigravity</b> wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; <b>Claude</b> independently cross-checked outputs from the raw files and fresh repo clones; and <b>Mohd Amaan Arif</b> approved analytical definitions (D1–D6), made the final phased decision, and owns the walkthrough defense.</p>
-<table>
+<p>I directed this project end to end using a two-AI workflow for speed and independent checking: <b>Mohd Amaan Arif</b> (author) set up the repo and live deployment, approved every definition (D1–D6), gated each phase, made the business recommendation, and checked the live app and PDFs directly; <b>Antigravity</b> wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; and <b>Claude</b> independently cross-checked numbers from the raw files and fresh repo clones.</p>
+<table style="font-size:6.8pt;line-height:1.22;">
   <thead><tr><th class="left">Area</th><th class="left">Who Did What</th><th class="left">Specific Error Caught / Verification</th></tr></thead>
   <tbody>
     <tr>
       <td class="left"><b>Data Audit &amp; Traps</b></td>
-      <td class="left"><b>Antigravity</b> profiled 340,249 raw rows; <b>Claude</b> cross-checked counts on the raw CSVs; author approved D1–D6.</td>
+      <td class="left"><b>Mohd Amaan Arif</b> scoped the audit, reviewed ambiguities, and approved D1–D6. <b>Antigravity</b> profiled 340,249 raw rows; <b>Claude</b> cross-checked raw CSV counts.</td>
       <td class="left">Caught <code>2026-11-23</code> holding only 36 refund logs (avoided 16 phantom zero-order store-nights, +₹36,800 fake cost) and 4,303 refunds crossing night/day boundaries.</td>
     </tr>
     <tr>
       <td class="left"><b>Shared-Assumption Error (UTC Flips)</b></td>
-      <td class="left"><b>Antigravity</b> ran the first Python audit; <b>Claude</b> ran an independent check; both shared a tie-breaking rule.</td>
+      <td class="left"><b>Mohd Amaan Arif</b> required a deterministic dedup rule rather than relying on row order. <b>Antigravity</b> and <b>Claude</b> ran initial audits that shared the same tie-break assumption.</td>
       <td class="left"><b>Error caught:</b> Both initially reported <b>17,469</b> night/day flips because both kept an arbitrary raw-first copy of each duplicate. Deterministic <code>app</code>-first SQL gave <b>17,377</b> deduped all (17,335 non-test; 17,710 raw). IST times were identical either way. <i>Lesson: two checks — even two AIs — can agree and still share an unstated assumption.</i></td>
     </tr>
     <tr>
       <td class="left"><b>Strategy Draft (M6)</b></td>
-      <td class="left"><b>Antigravity</b> drafted the first store-cut recommendation; <b>Claude</b> caught 3 flaws; author chose the plan from options both AIs proposed.</td>
+      <td class="left"><b>Mohd Amaan Arif</b> rejected the unrequested Mumbai cut and chose the phased 4/4/2/2 plan and stop rule. <b>Antigravity</b> drafted the first option; <b>Claude</b> flagged 3 flaws.</td>
       <td class="left"><b>Errors caught:</b> Earlier draft (1) included an unrequested Mumbai 4→3 cut in a +₹2.76L total (actual 4/4/2/2 projection = <b>+₹1.47L</b>); (2) implied variable margin turned positive only after restoring ₹25 (it is already positive today); and (3) skipped a 2-week fee-only baseline before cutting stores.</td>
     </tr>
     <tr>
       <td class="left"><b>Wording &amp; Repo Audit</b></td>
-      <td class="left"><b>Claude</b> reviewed memo wording, cloned the public repo, and checked deployment readiness; <b>Antigravity</b> applied fixes.</td>
+      <td class="left"><b>Mohd Amaan Arif</b> reviewed wording, screenshots, and live-link behaviour, holding merges until fixes passed. <b>Claude</b> audited the memo and fresh clone; <b>Antigravity</b> applied fixes.</td>
       <td class="left">Revised “ending the free-delivery fee” → <i>“End free night delivery and restore the ₹25 fee”</i>, and “vanishing completely to 0%” → <i>“no measurable lift in week 8 (95% CI: −7.1% to +7.5%)”</i>. Added README raw-data step, pinned package versions, and replaced deprecated <code>use_container_width</code>.</td>
     </tr>
     <tr>
       <td class="left"><b>Tests &amp; Guardrails</b></td>
-      <td class="left"><b>Antigravity</b> built DuckDB SQL, Parquet export, Streamlit UI, and automated <code>pytest</code> checks (incl. fresh-from-raw verification).</td>
+      <td class="left"><b>Mohd Amaan Arif</b> enforced branch isolation (<code>ui-polish</code> / <code>ui-v2-polish</code>), public Git hygiene, and code-level verification. <b>Antigravity</b> built DuckDB SQL, Parquet export, Streamlit UI, and <code>pytest</code> checks.</td>
       <td class="left">Automated tests caught DuckDB exporting <code>DECIMAL</code> columns into pandas (fixed with explicit <code>DOUBLE</code> casts) and confirmed zero runtime dependency on <code>data/raw/</code> or <code>.duckdb</code>.</td>
     </tr>
     <tr>
       <td class="left"><b>Report vs Simulator Audit</b></td>
-      <td class="left"><b>Claude</b> cross-checked the Phase 1 report against Phase 3 simulator screenshots; <b>Antigravity</b> fixed the SQL and added a test.</td>
+      <td class="left"><b>Mohd Amaan Arif</b> checked the deployed Streamlit app and downloaded PDFs directly in the browser. <b>Claude</b> compared Report §3.3 against Simulator screenshots; <b>Antigravity</b> fixed the SQL and added a test.</td>
       <td class="left"><b>Error caught:</b> Report section 3.3 mistakenly showed <b>2-store</b> break-even retention beside <b>4-store</b> results for Bengaluru and Mumbai (e.g., Mumbai printed 50.6% instead of <b>101.2%</b>). Fixed to compute retention at the planned store count (4 BLR / 4 MUM / 2 GUR / 2 HYD) and stated that Mumbai does not break even in this projection.</td>
     </tr>
   </tbody>
@@ -1021,7 +1021,7 @@ def build_all() -> None:
         f"**Plain conclusion:** End free night delivery and restore the ₹25 fee. Lift = {m4_itt.loc['night_orders','lift_pct']:+.2f}%, total CM = {fmt_inr(m4_itt.loc['total_cm_primary','diff'], plus=True)}/user (p = {fmt_p(m4_itt.loc['total_cm_primary','p_value'])}), week 8 = {wk8['lift_pct']:+.2f}% (no measurable lift).",
         "",
         "## 7. AI Judgment Log (M7)",
-        "Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.",
+        "I directed this project end to end using a two-AI workflow: **Mohd Amaan Arif** (author) set up the repo and live deployment, approved every definition (D1–D6), gated each phase, made the final phased decision, and checked the live app and PDFs directly; **Antigravity** wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; and **Claude** independently cross-checked numbers from the raw files and fresh repo clones.",
         "",
         "### Author direction, decisions, and live checks",
         "- **Scoped and gated the work:** Set up the public GitHub repository and Streamlit Community Cloud deployment, and ran a phase-by-phase workflow (audit -> cleaning -> M2/M3 -> M4 -> dashboard -> report -> `ui-polish` -> Bonus 4A), holding merges and pushes until checks passed.",

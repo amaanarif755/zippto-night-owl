@@ -84,7 +84,7 @@ LEFT JOIN clean_store_nights sn
 **Plain conclusion:** End free night delivery and restore the ₹25 fee. Lift = +14.85%, total CM = −₹7.47/user (p = 0.0204), week 8 = -0.03% (no measurable lift).
 
 ## 7. AI Judgment Log (M7)
-Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.
+I directed this project end to end using a two-AI workflow: **Mohd Amaan Arif** (author) set up the repo and live deployment, approved every definition (D1–D6), gated each phase, made the final phased decision, and checked the live app and PDFs directly; **Antigravity** wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; and **Claude** independently cross-checked numbers from the raw files and fresh repo clones.
 
 ### Author direction, decisions, and live checks
 - **Scoped and gated the work:** Set up the public GitHub repository and Streamlit Community Cloud deployment, and ran a phase-by-phase workflow (audit -> cleaning -> M2/M3 -> M4 -> dashboard -> report -> `ui-polish` -> Bonus 4A), holding merges and pushes until checks passed.
