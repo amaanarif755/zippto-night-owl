@@ -543,7 +543,9 @@ with tab_decision:
         "<b style='color:#0F766E;'>Positive before store cost</b> in all 4 cities &nbsp;·&nbsp; "
         "Fixed cost = <b>₹2,300 ÷ 32.7 ord/sn</b> &nbsp;·&nbsp; "
         "<b style='color:#B91C1C;'>Free delivery lost money</b> (p = 0.0204, pre-store &amp; pre-refund) &nbsp;·&nbsp; "
-        "<b>Week 8:</b> no measurable lift."
+        "<b>Week 8:</b> no measurable lift.<br/>"
+        "<b>Two different units:</b> <b>−₹21.52</b> is the actual loss <i>per night order</i> (after store cost); "
+        "<b>−₹7.47</b> is the extra loss <i>per assigned user</i> from waiving the ₹25 fee (before store cost &amp; refunds)."
         "</div>",
         unsafe_allow_html=True,
     )
@@ -584,7 +586,11 @@ with tab_decision:
         unsafe_allow_html=True,
     )
 
-    # 5. What we should do (PROJECTION)
+    # 5. What we should do (3-option decision comparison + PROJECTION)
+    all4_stores = {c: 4 for c in PLAN_STORES}
+    today_prim_l = float(night_all["total_cm_after_store"] / 1e5)
+    fee4_prim_l = float(simulate_night_results(sim_arms_df, 25, all4_stores, full_ret, 58.0, "none")["net_result_lakh"].sum())
+    fee4_full_l = float(simulate_night_results(sim_arms_df, 25, all4_stores, full_ret, 58.0, "full")["net_result_lakh"].sum())
     with st.container(border=True):
         st.markdown("**What we should do** <span class='pill-proj'>PROJECTION</span>", unsafe_allow_html=True)
         st.markdown(
@@ -592,11 +598,35 @@ with tab_decision:
             "2. **Run a 2-week fee-only baseline** with every city at 4 stores.\n"
             "3. **Then trial 2 night stores** in Gurugram and Hyderabad for 6 weeks. Bengaluru and Mumbai stay at 4."
         )
+        opt_df = pd.DataFrame([
+            {
+                "Option (8-week night run rate)": "A. Keep today (₹0/₹25 mix, 16 stores)",
+                "Evidence": "Actual",
+                "Primary formula": format_inr_compact(today_prim_l * 1e5, plus=True),
+                "Full refund write-off": format_inr_compact(today_full_l * 1e5, plus=True),
+                "Key risk": "Ongoing loss; novelty already faded",
+            },
+            {
+                "Option (8-week night run rate)": "B. Restore ₹25 fee only (16 stores)",
+                "Evidence": "PROJECTION",
+                "Primary formula": format_inr_compact(fee4_prim_l * 1e5, plus=True),
+                "Full refund write-off": format_inr_compact(fee4_full_l * 1e5, plus=True),
+                "Key risk": "Safe baseline, still loses money",
+            },
+            {
+                "Option (8-week night run rate)": "C. Recommended 4/4/2/2 plan (12 stores)",
+                "Evidence": "PROJECTION",
+                "Primary formula": format_inr_compact(plan_prim_l * 1e5, plus=True),
+                "Full refund write-off": format_inr_compact(plan_full_l * 1e5, plus=True),
+                "Key risk": "2-store retention & rider cost untested",
+            },
+        ])
+        st.dataframe(opt_df, hide_index=True, width="stretch")
         st.markdown(
             "<div class='scen-strip'>"
-            f"<div class='scen-item'><div class='scen-lbl'>Primary formula (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_prim_l:.2f} lakh</div></div>"
-            f"<div class='scen-item'><div class='scen-lbl'>22% refund cost (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_r22_l:.2f} lakh</div></div>"
-            f"<div class='scen-item'><div class='scen-lbl'>Full refund write-off (8 wk)</div><div class='scen-val' style='color:#B91C1C;'>−₹{abs(plan_full_l):.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Plan primary (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_prim_l:.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Plan 22% refund (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_r22_l:.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Plan full refund (8 wk)</div><div class='scen-val' style='color:#B91C1C;'>−₹{abs(plan_full_l):.2f} lakh</div></div>"
             f"<div class='scen-item'><div class='scen-lbl'>Today, full refund (8 wk)</div><div class='scen-val' style='color:#B91C1C;'>−₹{abs(today_full_l):.2f} lakh</div></div>"
             "</div>",
             unsafe_allow_html=True,
@@ -1663,9 +1693,27 @@ with tab_data:
                 st.dataframe(df_q, hide_index=True, width="stretch")
                 st.code(item["sql"], language="sql")
 
-        # Data quality summary (M1)
+        # Data quality summary (M1) + compact visual cleaning funnel strip
         st.markdown("<div class='section-head'>Data quality summary (M1)</div>", unsafe_allow_html=True)
         cl = refs["cleaning_log"].copy()
+        step_by_id = cl.set_index("step")
+        raw_n = int(step_by_id.loc[0, "rows_after"])
+        dup_d = int(step_by_id.loc[2, "rows_affected"])
+        tst_d = int(step_by_id.loc[3, "rows_affected"])
+        ref_d = int(step_by_id.loc[4, "rows_affected"])
+        can_d = int(step_by_id.loc[5, "rows_affected"])
+        deliv_n = int(step_by_id.loc[5, "rows_after"])
+        st.markdown(
+            "<div class='scen-strip' style='margin:4px 0 10px 0;'>"
+            f"<div class='scen-item'><div class='scen-lbl'>Raw orders.csv</div><div class='scen-val'>{raw_n:,}</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Duplicates removed</div><div class='scen-val' style='color:#B91C1C;'>{dup_d:,}</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Test rows removed</div><div class='scen-val' style='color:#B91C1C;'>{tst_d:,}</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Refunds linked (-R)</div><div class='scen-val' style='color:#64748B;'>{ref_d:,}</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Cancelled excluded</div><div class='scen-val' style='color:#64748B;'>{can_d:,}</div></div>"
+            f"<div class='scen-item' style='border-color:#99F6E4;background:#F0FDFA;'><div class='scen-lbl'>Clean delivered</div><div class='scen-val' style='color:#0F766E;'>{deliv_n:,}</div></div>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         cl_show = pd.DataFrame({
             "Step": cl["step"].astype(int),
             "Issue or step": cl["name"],
@@ -1689,9 +1737,10 @@ with tab_data:
         # AI judgment & what broke (M7 — readable cards, zero sideways scrolling!)
         st.markdown("<div class='section-head'>AI judgment and what broke (M7)</div>", unsafe_allow_html=True)
         st.markdown(
-            "I directed this project end to end (set up GitHub/Streamlit Cloud, approved D1–D6, chose the 4/4/2/2 plan and stop rule, "
-            "verified the live app and PDFs directly, and added Bonus 4A, 4B, and 4C on isolated branches), built with **Antigravity**, "
-            "and cross-checked by **Claude**."
+            "I directed this project end to end using a two-agent AI workflow — **I** set up GitHub and Streamlit Cloud, approved D1–D6, "
+            "chose the 4/4/2/2 plan and stop rule, verified the live app and PDFs directly, and added Bonus 4A, 4B, and 4C on isolated branches. "
+            "**Antigravity** implemented the pipeline, dashboard, tests, and PDFs; **Claude** served as an independent verification layer. "
+            "*I treated AI outputs as hypotheses to verify rather than authoritative answers.*"
         )
         m7_cases = [
             ("Arbitrary duplicate tie-break", "Initial audits gave 17,469 night/day flips (shared assumption). Deterministic app-first SQL gave 17,377 deduped all; IST times match either way."),
