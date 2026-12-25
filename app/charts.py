@@ -482,3 +482,130 @@ def make_4a_ci_chart(b4a: dict, height: int = 260) -> tuple[go.Figure, str, str]
         "Diamond = randomised experiment (causal); square/circles = observational comparisons (do not prove cause)."
     )
     return fig, title, caption
+
+
+def make_experiment_effects_charts(itt_df: pd.DataFrame, height: int = 250) -> tuple[tuple[go.Figure, str, str], tuple[go.Figure, str, str]]:
+    """Two single-unit horizontal 95% CI dot plots: (orders/user, margin INR/user)."""
+    idx = itt_df.set_index("metric")
+
+    def _build(specs, x_title, fmt_fn, x_pad):
+        fig = go.Figure()
+        los, his = [], []
+        for lbl, metric in specs:
+            r = idx.loc[metric]
+            est, lo, hi, pval = float(r["diff"]), float(r["ci_low"]), float(r["ci_high"]), float(r["p_value"])
+            sig = pval < 0.05
+            color = C_GAIN if (sig and est > 0) else (C_LOSS if (sig and est < 0) else C_NEUTRAL)
+            sym = "diamond" if sig else "circle"
+            los.append(lo)
+            his.append(hi)
+            fig.add_trace(
+                go.Scatter(
+                    x=[est],
+                    y=[lbl],
+                    mode="markers+text",
+                    marker=dict(size=11, color=color, symbol=sym, line=dict(color="#FFFFFF", width=1)),
+                    error_x=dict(type="data", symmetric=False, array=[hi - est], arrayminus=[est - lo], color=color, thickness=2.2, width=6),
+                    text=[fmt_fn(est)],
+                    textposition="top center",
+                    textfont=dict(size=12, color=C_TEXT),
+                    showlegend=False,
+                    hovertemplate=f"<b>{lbl}</b><br>Diff: {fmt_fn(est)}<br>95% likely range: [{fmt_fn(lo)}, {fmt_fn(hi)}]<br>p = {'<0.0001' if pval < 0.0001 else f'{pval:.4f}'}<extra></extra>",
+                )
+            )
+        fig.add_vline(x=0, line_dash="dash", line_color=C_TEXT, line_width=1.3)
+        apply_chart_theme(fig, y_title="", x_title=x_title, height=height, show_legend=False)
+        fig.update_layout(margin=dict(l=8, r=12, t=26, b=42))
+        x_lo = min(0.0, min(los)) - x_pad
+        x_hi = max(0.0, max(his)) + x_pad
+        fig.update_xaxes(range=[x_lo, x_hi], showgrid=True, gridcolor=C_GRID)
+        fig.update_yaxes(range=[-0.55, len(specs) - 0.3], showgrid=False)
+        return fig
+
+    ord_specs = [
+        ("Total orders", "total_orders"),
+        ("Day orders", "day_orders"),
+        ("Night orders", "night_orders"),
+    ]
+    fig_ord = _build(ord_specs, "Change per assigned user (orders, 8 weeks)", lambda v: f"{v:+.3f}", 0.03)
+    ord_title = f"Night orders rose {idx.loc['night_orders','diff']:+.3f}/user; day orders did not clearly move"
+    ord_cap = "Diamond = statistically significant (p < 0.05); circle = range crosses zero. Includes all 42,000 assigned users."
+
+    cm_specs = [
+        ("Total margin", "total_cm_primary"),
+        ("Day margin", "day_cm_primary"),
+        ("Night margin", "night_cm_primary"),
+    ]
+    fig_cm = _build(cm_specs, "Change per assigned user (₹, before store cost & refunds)", lambda v: format_inr_indian(v, 2, plus=True), 4.0)
+    cm_title = f"Free delivery cost {format_inr_indian(abs(float(idx.loc['total_cm_primary','diff'])), 2)} more per user overall"
+    cm_cap = "Night fee loss (−₹12.48/user) outweighed the uncertain day change (+₹5.01/user, crosses zero)."
+    return (fig_ord, ord_title, ord_cap), (fig_cm, cm_title, cm_cap)
+
+
+def make_city_exploratory_lift_chart(city_df: pd.DataFrame, height: int = 250) -> tuple[go.Figure, str, str]:
+    """Horizontal 95% CI dot plot of exploratory city night-order lift %."""
+    cdf = city_df.sort_values("night_orders_lift_pct", ascending=True).reset_index(drop=True)
+    fig = go.Figure()
+    for r in cdf.itertuples():
+        sig = float(r.night_orders_p_holm) < 0.05
+        color = C_NIGHT if sig else C_NEUTRAL
+        sym = "diamond" if sig else "circle"
+        est, lo, hi = float(r.night_orders_lift_pct), float(r.night_orders_lift_ci_low), float(r.night_orders_lift_ci_high)
+        fig.add_trace(
+            go.Scatter(
+                x=[est],
+                y=[r.city],
+                mode="markers+text",
+                marker=dict(size=11, color=color, symbol=sym, line=dict(color="#FFFFFF", width=1)),
+                error_x=dict(type="data", symmetric=False, array=[hi - est], arrayminus=[est - lo], color=color, thickness=2.2, width=6),
+                text=[f"{est:+.1f}%"],
+                textposition="top center",
+                textfont=dict(size=12, color=C_TEXT),
+                showlegend=False,
+                hovertemplate=f"<b>{r.city} (exploratory)</b><br>Lift: {est:+.2f}%<br>95% CI: [{lo:+.1f}%, {hi:+.1f}%]<br>Adjusted p: {'<0.0001' if r.night_orders_p_holm < 0.0001 else f'{r.night_orders_p_holm:.4f}'}<extra></extra>",
+            )
+        )
+    fig.add_vline(x=0, line_dash="dash", line_color=C_LOSS, line_width=1.3)
+    apply_chart_theme(fig, y_title="", x_title="Night-order lift vs control (%)", height=height, show_legend=False)
+    fig.update_layout(margin=dict(l=8, r=12, t=26, b=42))
+    fig.update_xaxes(range=[-6, max(40.0, float(cdf["night_orders_lift_ci_high"].max()) + 6.0)], showgrid=True, gridcolor=C_GRID)
+    fig.update_yaxes(range=[-0.55, len(cdf) - 0.3], showgrid=False)
+    title = "Exploratory: Gurugram and Mumbai show the highest 8-week lifts"
+    caption = "Subgroups were not powered separately. Diamond = Holm-adjusted p < 0.05; circle = crosses zero (Hyderabad)."
+    return fig, title, caption
+
+
+def make_sim_city_bar(sim_df: pd.DataFrame, fee_inr: int, refund_lbl: str, rider_cost: float, height: int = 270) -> tuple[go.Figure, str, str]:
+    """Horizontal bar chart of projected 8-week night result by city, starting at zero."""
+    ordered = sim_df.sort_values("net_result_lakh", ascending=True).reset_index(drop=True)
+    colors = [C_GAIN if v >= 0 else C_LOSS for v in ordered["net_result_lakh"]]
+    labels = [f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.2f}L" for v in ordered["net_result_lakh"]]
+    fig = go.Figure(
+        go.Bar(
+            x=ordered["net_result_lakh"],
+            y=ordered["city"],
+            orientation="h",
+            marker_color=colors,
+            text=labels,
+            textposition="outside",
+            textfont=dict(size=12, color=C_TEXT),
+            customdata=np.stack([ordered["stores"], ordered["retained_pct"], ordered["unit_margin"]], axis=-1),
+            hovertemplate=(
+                "<b>%{y}</b><br>8-week result: %{text}<br>"
+                "Stores: %{customdata[0]:.0f} · Retained: %{customdata[1]:.0f}%<br>"
+                "Unit margin (pre-store): ₹%{customdata[2]:.2f}<extra></extra>"
+            ),
+        )
+    )
+    fig.add_vline(x=0, line_color=C_TEXT, line_width=1.2)
+    x_min = min(-0.6, float(ordered["net_result_lakh"].min()) - 0.95)
+    x_max = max(0.8, float(ordered["net_result_lakh"].max()) + 0.95)
+    apply_chart_theme(fig, y_title="", x_title="Projected 8-week result (₹ lakh)", height=height, show_legend=False)
+    fig.update_xaxes(range=[x_min, x_max], showgrid=True, gridcolor=C_GRID)
+    fig.update_yaxes(categoryorder="array", categoryarray=ordered["city"].tolist(), showgrid=False)
+
+    tot = float(ordered["net_result_8wk"].sum())
+    n_pos = int((ordered["net_result_lakh"] >= 0).sum())
+    title = f"Projection: {n_pos} of {len(ordered)} cities break even at ₹{fee_inr} fee ({refund_lbl}, ₹{rider_cost:.0f} rider)"
+    caption = f"Total 8-week projection is {'+' if tot > 0 else ('−' if tot < 0 else '')}₹{abs(tot)/1e5:.2f} lakh. Green bars gain; red bars lose."
+    return fig, title, caption

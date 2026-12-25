@@ -1,10 +1,10 @@
-"""Zippto Night Owl — 5-Tab Executive Decision & Analytics App (ui-polish branch).
+"""Zippto Night Owl — 5-Tab Executive Decision & Analytics App (complete UI/UX polish).
 
-Stage 1 redesign:
+Design system:
 - No sidebar; filters live only inside the Dashboard tab.
-- Built-in Streamlit components preferred (st.pills, st.segmented_control,
-  st.popover, st.metric border=True, st.container border=True, st.dataframe row select).
-- One shared Plotly template (app/charts.py) and zero raw/duckdb runtime dependency.
+- One palette: night #3730A3, day #B45309, gain #0F766E, loss #B91C1C, neutral #64748B.
+- Page #F8FAFC, surfaces #FFFFFF, text #0F172A, borders #E2E8F0.
+- Sentence case everywhere, >=12px chart/table text, tabular figures, zero raw/duckdb at runtime.
 """
 
 from pathlib import Path
@@ -28,12 +28,14 @@ from app.charts import (  # noqa: E402
     C_NIGHT,
     C_TEXT,
     PLOTLY_CONFIG,
-    apply_chart_theme,
     make_4a_ci_chart,
+    make_city_exploratory_lift_chart,
+    make_experiment_effects_charts,
     make_hourly_margin_chart,
     make_hourly_orders_chart,
     make_margin_bridge,
     make_margin_by_city,
+    make_sim_city_bar,
     make_store_density_chart,
     make_weekday_heatmap,
     make_weekly_lift_chart,
@@ -62,42 +64,145 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Minimal CSS only for what .streamlit/config.toml cannot express:
-# type scale (28/20/16px), 8px spacing rhythm, tabular numbers, no sidebar,
-# and responsive 6/3/2 metric grid.
+# Minimal, intentional CSS strictly for typography, spacing rhythm, subtle depth,
+# responsive 6/3/2 metric grid, and card borders that config.toml cannot express.
 st.markdown(
     """
     <style>
     [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none !important; }
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; max-width: 1320px; }
-    .app-title { font-size: 28px; font-weight: 700; color: #0F172A; line-height: 1.2; margin: 0; }
-    .app-sub { font-size: 14px; color: #64748B; margin: 4px 0 12px 0; }
-    .section-head { font-size: 20px; font-weight: 700; color: #0F172A; margin: 16px 0 8px 0; line-height: 1.3; }
-    .chart-title { font-size: 16px; font-weight: 600; color: #0F172A; margin: 12px 0 4px 0; line-height: 1.3; }
-    .chart-caption { font-size: 13px; color: #475569; margin: -6px 0 12px 0; line-height: 1.4; }
-    .body-text { font-size: 16px; color: #0F172A; line-height: 1.5; }
-    [data-testid="stTabs"] [role="tablist"] { overflow: visible !important; flex-wrap: nowrap !important; }
+    .block-container { padding-top: 1.25rem; padding-bottom: 2.5rem; max-width: 1320px; }
+
+    /* Header bar */
+    .hdr-wrap {
+        display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+        gap: 8px; margin-bottom: 6px;
+    }
+    .app-title { font-size: 28px; font-weight: 700; color: #0F172A; line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+    .app-sub { font-size: 13.5px; color: #475569; margin: 0; }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px 0; }
+    .meta-chip {
+        font-size: 12px; font-weight: 500; color: #334155; background: #FFFFFF;
+        border: 1px solid #E2E8F0; border-radius: 999px; padding: 2px 10px;
+        font-variant-numeric: tabular-nums;
+    }
+    .meta-chip-night { color: #312E81; background: #EEF2FF; border-color: #C7D2FE; }
+
+    /* Typography scale */
+    .section-head { font-size: 20px; font-weight: 700; color: #0F172A; margin: 18px 0 6px 0; line-height: 1.25; letter-spacing: -0.01em; }
+    .sub-head { font-size: 15px; font-weight: 600; color: #0F172A; margin: 12px 0 4px 0; line-height: 1.3; }
+    .chart-title { font-size: 16px; font-weight: 600; color: #0F172A; margin: 10px 0 2px 0; line-height: 1.3; }
+    .chart-caption { font-size: 13px; color: #475569; margin: -4px 0 12px 0; line-height: 1.45; }
+    .body-text { font-size: 15px; color: #0F172A; line-height: 1.5; }
+    .muted-note { font-size: 13px; color: #475569; line-height: 1.45; }
+
+    /* Hero & accent boxes */
+    .hero-loss {
+        background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #B91C1C;
+        border-radius: 10px; padding: 12px 16px; margin: 2px 0 12px 0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .dec-headline { font-size: 21px; font-weight: 700; color: #0F172A; line-height: 1.25; margin: 0 0 3px 0; letter-spacing: -0.01em; }
+    .dec-sub { font-size: 15px; color: #B91C1C; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
+    .sim-hero {
+        background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
+        padding: 16px 20px; margin: 4px 0 12px 0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .sim-hero-gain { border-left: 4px solid #0F766E; }
+    .sim-hero-loss { border-left: 4px solid #B91C1C; }
+    .sim-kicker { font-size: 12.5px; color: #475569; font-weight: 600; margin-bottom: 2px; }
+    .sim-big { font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin: 0; }
+    .sim-verdict { font-size: 14.5px; color: #0F172A; margin: 6px 0 0 0; line-height: 1.4; }
+
+    /* Pills & badges */
+    .pill-proj {
+        display: inline-block; background: #FEF3C7; color: #92400E; font-size: 12px;
+        font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid #D97706;
+        vertical-align: middle; margin-left: 4px;
+    }
+    .pill-gain {
+        display: inline-block; background: #F0FDFA; color: #0F766E; font-size: 12px;
+        font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid #99F6E4;
+    }
+    .pill-loss {
+        display: inline-block; background: #FEF2F2; color: #B91C1C; font-size: 12px;
+        font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid #FECACA;
+    }
+    .pill-neutral {
+        display: inline-block; background: #F1F5F9; color: #334155; font-size: 12px;
+        font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid #CBD5E1;
+    }
+    .pill-night {
+        display: inline-block; background: #EEF2FF; color: #3730A3; font-size: 12px;
+        font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid #C7D2FE;
+    }
+
+    /* Plan scenario strip */
+    .scen-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .scen-item {
+        flex: 1 1 170px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+        padding: 8px 12px; font-variant-numeric: tabular-nums;
+    }
+    .scen-lbl { font-size: 12px; color: #475569; }
+    .scen-val { font-size: 17px; font-weight: 700; color: #0F172A; margin-top: 1px; }
+
+    /* Question cards (Tab 5) */
+    .q-card {
+        background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+        padding: 10px 14px; margin: 6px 0 4px 0;
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;
+    }
+    .q-left { font-size: 14.5px; color: #0F172A; font-weight: 500; flex: 1 1 320px; }
+    .q-ans { font-size: 14.5px; color: #0F172A; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+    /* Tabs polish */
+    [data-testid="stTabs"] [role="tablist"] {
+        overflow: visible !important; flex-wrap: nowrap !important;
+        gap: 22px; border-bottom: 1px solid #E2E8F0; margin-bottom: 6px;
+    }
+    [data-testid="stTabs"] [role="tab"] { padding-top: 8px; padding-bottom: 10px; }
+    [data-testid="stTabs"] [role="tab"] p { font-size: 14.5px !important; font-weight: 600 !important; }
     [data-testid="stTabs"] button[aria-label*="scroll" i] { display: none !important; }
-    [data-testid="stMetric"] { height: 100%; }
-    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; }
+
+    /* Cards, metrics, buttons, expanders */
+    [data-testid="stMetric"] {
+        height: 100%; background: #FFFFFF !important; border-color: #E2E8F0 !important;
+        border-radius: 10px !important; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        padding: 12px 14px !important;
+    }
+    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; font-size: 22px !important; font-weight: 700 !important; color: #0F172A !important; }
     [data-testid="stMetricLabel"] p {
-        font-size: 13px !important; color: #475569 !important;
+        font-size: 13px !important; color: #475569 !important; font-weight: 500 !important;
         white-space: normal !important; overflow-wrap: break-word !important; line-height: 1.25 !important;
     }
-    [data-testid="stMetricLabel"] div[data-testid="stMarkdownContainer"] {
-        overflow: visible !important; text-overflow: unset !important; white-space: normal !important;
-    }
-    [data-testid="stMetricLabel"] label, [data-testid="stMetricLabel"] > div {
+    [data-testid="stMetricLabel"] div[data-testid="stMarkdownContainer"],
+    [data-testid="stMetricLabel"] label,
+    [data-testid="stMetricLabel"] > div {
         white-space: normal !important; overflow: visible !important; text-overflow: unset !important;
     }
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: #E2E8F0 !important; border-radius: 10px !important;
+        background: #FFFFFF; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
+        border-radius: 8px !important; font-weight: 600 !important; font-size: 13.5px !important;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    [data-testid="stExpander"] {
+        background: #FFFFFF; border-color: #E2E8F0 !important; border-radius: 8px !important;
+    }
     [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
-    /* Responsive 2-per-row metric cards on phones (390px) */
+
+    /* Responsive layout */
     @media (max-width: 900px) {
         .block-container { padding-left: 16px; padding-right: 16px; }
+        .q-ans { text-align: left; }
     }
     @media (max-width: 600px) {
         .block-container { padding-top: 2.9rem; padding-left: 12px; padding-right: 12px; }
         .app-title { font-size: 24px; }
+        .dec-headline { font-size: 18px; }
+        .sim-big { font-size: 26px; }
         .chart-title { font-size: 15px; }
         [data-testid="stMetricValue"] { font-size: 19px !important; }
         [data-testid="stMetricLabel"] p { font-size: 12px !important; }
@@ -114,12 +219,6 @@ st.markdown(
             min-width: 0 !important;
             flex: unset !important;
         }
-    }
-    .dec-headline { font-size: 22px; font-weight: 700; color: #0F172A; line-height: 1.25; margin: 4px 0 4px 0; }
-    .dec-sub { font-size: 16px; color: #B91C1C; font-weight: 600; margin: 0 0 12px 0; }
-    .proj-pill {
-        display: inline-block; background: #FEF3C7; color: #92400E; font-size: 12px;
-        font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #B45309;
     }
     </style>
     """,
@@ -143,9 +242,14 @@ def get_sim_arms() -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner=False)
+def read_pdf_fresh(path_str: str, mtime_ns: int) -> bytes:
+    """Cache PDF bytes keyed by mtime so redeploys never serve a stale report."""
+    del mtime_ns
+    return Path(path_str).read_bytes()
+
+
+@st.cache_data(show_spinner=False)
 def get_refs() -> dict:
-    memo_pdf = ROOT / "report" / "cfo_memo.pdf"
-    rep_pdf = ROOT / "report" / "zippto_night_owl_report.pdf"
     return {
         "m2_city_hb": pd.read_csv(PROC / "m2_by_city_hour_band.csv"),
         "m3": json.loads((PROC / "m3_answers.json").read_text(encoding="utf-8")),
@@ -158,9 +262,13 @@ def get_refs() -> dict:
         "cleaning_log": pd.read_csv(PROC / "cleaning_log.csv"),
         "bonus_4a": json.loads((PROC / "bonus_4a_spillover.json").read_text(encoding="utf-8")) if (PROC / "bonus_4a_spillover.json").exists() else None,
         "bonus_4a_table": pd.read_csv(PROC / "bonus_4a_table.csv") if (PROC / "bonus_4a_table.csv").exists() else None,
-        "memo_pdf": memo_pdf.read_bytes() if memo_pdf.exists() else None,
-        "report_pdf": rep_pdf.read_bytes() if rep_pdf.exists() else None,
     }
+
+
+def load_pdf_bytes(path: Path) -> bytes | None:
+    if not path.exists():
+        return None
+    return read_pdf_fresh(str(path), path.stat().st_mtime_ns)
 
 
 def render_chart(fig: go.Figure, title: str, caption: str, key: str | None = None) -> None:
@@ -173,15 +281,76 @@ def fmt_p(p: float) -> str:
     return "<0.0001" if p < 0.0001 else f"{p:.4f}"
 
 
+def fmt_est(v: float, signed: bool = False) -> str:
+    if v == 0:
+        return "0.00"
+    if 0 < abs(v) < 0.0001:
+        return f"{v:+.5f}" if signed else f"{v:.5f}"
+    return f"{v:+.4f}" if signed else f"{v:.4f}"
+
+
+def build_m3_answer_rows(m3_list: list[dict], orders_all: pd.DataFrame) -> tuple[list[dict], pd.DataFrame]:
+    """Produce formatted headline answers for Tab 5 and a clean downloadable CSV."""
+    by_id = {x["id"]: x for x in m3_list}
+    post = orders_all[orders_all["is_since_launch"]]
+    rows = []
+
+    q1 = int(by_id["Q1"]["result"][0]["delivered_orders_16w"])
+    rows.append(("Q1", by_id["Q1"]["question"], f"{q1:,} delivered orders", "sql/03_questions.sql"))
+
+    q2_parts = [f"{r['city']} ₹{float(r['net_gmv'])/1e7:.2f} Cr" for r in by_id["Q2"]["result"]]
+    rows.append(("Q2", by_id["Q2"]["question"], " · ".join(q2_parts), "sql/03_questions.sql"))
+
+    q3 = by_id["Q3"]["result"][0]
+    rows.append(("Q3", by_id["Q3"]["question"], f"{float(q3['night_order_share_pct']):.2f}% ({int(q3['night_orders']):,} / {int(q3['total_orders_since_launch']):,})", "sql/03_questions.sql"))
+
+    q4 = {r["hour_band"]: r["aov_gross_gmv"] for r in by_id["Q4"]["result"]}
+    rows.append(("Q4", by_id["Q4"]["question"], f"Night {format_inr_indian(q4['night'], 2)} · Day {format_inr_indian(q4['day'], 2)}", "sql/03_questions.sql"))
+
+    q5 = {r["hour_band"]: r["on_time_pct"] for r in by_id["Q5"]["result"]}
+    rows.append(("Q5", by_id["Q5"]["question"], f"Night {float(q5['night']):.2f}% (15m) · Day {float(q5['day']):.2f}% (10m)", "sql/03_questions.sql"))
+
+    q6 = {r["hour_band"]: r for r in by_id["Q6"]["result"]}
+    rows.append(("Q6", by_id["Q6"]["question"], f"Night {format_inr_indian(q6['night']['cm_after_store_primary'], 2, plus=True)} (pre-store {format_inr_indian(q6['night']['cm_before_store_primary'], 2, plus=True)}) · Day {format_inr_indian(q6['day']['cm_after_store_primary'], 2, plus=True)}", "sql/02 + 03"))
+
+    q7 = by_id["Q7"]["result"][0]
+    rows.append(("Q7", by_id["Q7"]["question"], f"{q7['city']} at {format_inr_indian(q7['cm_after_store_primary'], 2)}/order", "sql/02 + 03"))
+
+    q8 = by_id["Q8"]["result"][0]
+    rows.append(("Q8", by_id["Q8"]["question"], f"{float(q8['night_repeat_rate_pct']):.2f}% ({int(q8['repeat_night_customers']):,} / {int(q8['night_customers']):,})", "sql/03_questions.sql"))
+
+    q9 = {r["hour_band"]: r["refund_rate_pct"] for r in by_id["Q9"]["result"]}
+    rows.append(("Q9", by_id["Q9"]["question"], f"Night {float(q9['night']):.2f}% · Day {float(q9['day']):.2f}%", "sql/03_questions.sql"))
+
+    q10 = by_id["Q10"]["result"][0]
+    rows.append(("Q10", by_id["Q10"]["question"], f"{int(q10['duplicates_removed_total']):,} ({int(q10['non_test_duplicates']):,} non-test + {int(q10['test_duplicates']):,} test)", "sql/03_questions.sql"))
+
+    q11 = int(by_id["Q11"]["result"][0]["raw_utc_rows"])
+    rows.append(("Q11", by_id["Q11"]["question"], f"{q11:,} raw UTC rows", "sql/03_questions.sql"))
+
+    q12 = {r["experiment_group"]: r for r in by_id["Q12"]["result"]}
+    rows.append(("Q12", by_id["Q12"]["question"], f"{float(q12['free_delivery']['night_orders_per_user']):.4f} vs {float(q12['control']['night_orders_per_user']):.4f} ({float(q12['free_delivery']['pct_lift_vs_control']):+.2f}%)", "sql/03_questions.sql"))
+
+    del post
+    out = [{"id": i, "question": q, "answer": a, "sql_file": s} for i, q, a, s in rows]
+    csv_df = pd.DataFrame(out)
+    csv_df.columns = ["Question ID", "Question", "Answer", "SQL File"]
+    return out, csv_df
+
+
 orders_all = get_orders()
 store_nights_all = get_store_nights()
 sim_arms_df = get_sim_arms()
 refs = get_refs()
 all_cities = sorted(orders_all["city"].unique().tolist())
+sim_cities = sorted(sim_arms_df["city"].unique().tolist())
+memo_pdf_bytes = load_pdf_bytes(ROOT / "report" / "cfo_memo.pdf")
+report_pdf_bytes = load_pdf_bytes(ROOT / "report" / "zippto_night_owl_report.pdf")
 
-# Initialize filter & drill-down state once
+# Initialize filter, drill-down, and simulator session state once
+PLAN_STORES = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
 defaults = {
-    "flt_cities": all_cities,
+    "flt_cities": list(all_cities),
     "flt_band": "All",
     "flt_group": "All",
     "flt_weeks": (9, 16),
@@ -189,6 +358,11 @@ defaults = {
     "drill_city": None,
     "drill_store": None,
     "drill_order_id": None,
+    "sim_fee_ctrl": 25,
+    "sim_ref_ctrl": "none",
+    "sim_rider": 58,
+    **{f"sim_st_{c}": PLAN_STORES.get(c, 4) for c in sim_cities},
+    **{f"sim_ret_{c}": 100 for c in sim_cities},
 }
 for k, v in defaults.items():
     if k not in st.session_state:
@@ -206,16 +380,33 @@ def reset_filters() -> None:
     st.session_state["drill_order_id"] = None
 
 
+def apply_sim_preset(fee: int, refund_mode: str, stores: dict[str, int], ret_pct: int = 100, rider: int = 58) -> None:
+    st.session_state["sim_fee_ctrl"] = fee
+    st.session_state["sim_ref_ctrl"] = refund_mode
+    st.session_state["sim_rider"] = rider
+    for c in sim_cities:
+        st.session_state[f"sim_st_{c}"] = stores.get(c, 4)
+        st.session_state[f"sim_ret_{c}"] = ret_pct
+
+
 # ---------------------------------------------------------------------------
-# Small consistent header on every tab
+# Consistent, compact header on every tab
 # ---------------------------------------------------------------------------
-st.markdown("<h1 class='app-title'>Zippto Night Owl</h1>", unsafe_allow_html=True)
 st.markdown(
-    "<div class='app-sub'>Night = 00:00–04:00 IST, 28 Sep to 22 Nov 2026</div>",
+    "<div class='hdr-wrap'>"
+    "<h1 class='app-title'>Zippto Night Owl</h1>"
+    "<div class='app-sub'>Night = 00:00–04:00 IST, 28 Sep to 22 Nov 2026</div>"
+    "</div>"
+    "<div class='meta-strip'>"
+    f"<span class='meta-chip meta-chip-night'>Delivered: {len(orders_all):,} orders (16 weeks)</span>"
+    f"<span class='meta-chip'>Since launch: {int(orders_all['is_since_launch'].sum()):,} orders</span>"
+    "<span class='meta-chip'>4 cities · 16 night stores · 896 store-nights</span>"
+    "<span class='meta-chip'>Experiment: 42,000 assigned users</span>"
+    "</div>",
     unsafe_allow_html=True,
 )
 
-# Five short plain-English tabs (sentence case)
+# Five short, plain-English tabs
 tab_decision, tab_dashboard, tab_experiment, tab_simulator, tab_data = st.tabs([
     "Decision",
     "Dashboard",
@@ -232,27 +423,27 @@ wk_df = refs["m4_wk"]
 wk8 = wk_df[wk_df["post_week_num"] == 8].iloc[0]
 
 # ===========================================================================
-# TAB 1: DECISION (Stage 2 — 30-second executive page)
+# TAB 1: DECISION (30-second executive brief — headline + 4 cards + charts above fold)
 # ===========================================================================
 with tab_decision:
-    # Compute plan run-rate projections strictly from committed simulator data
-    plan_st = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
-    full_ret = {c: 1.0 for c in plan_st}
-    plan_prim_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "none")["net_result_lakh"].sum())
-    plan_r22_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "22%")["net_result_lakh"].sum())
-    plan_full_l = float(simulate_night_results(sim_arms_df, 25, plan_st, full_ret, 58.0, "full")["net_result_lakh"].sum())
+    full_ret = {c: 1.0 for c in PLAN_STORES}
+    plan_prim_l = float(simulate_night_results(sim_arms_df, 25, PLAN_STORES, full_ret, 58.0, "none")["net_result_lakh"].sum())
+    plan_r22_l = float(simulate_night_results(sim_arms_df, 25, PLAN_STORES, full_ret, 58.0, "22%")["net_result_lakh"].sum())
+    plan_full_l = float(simulate_night_results(sim_arms_df, 25, PLAN_STORES, full_ret, 58.0, "full")["net_result_lakh"].sum())
     today_full_l = float(compute_kpis(post_all[post_all["is_night"]], scenario="ref100")["total_cm_after_store"] / 1e5)
 
-    # 1. Headline (<= 2 lines) + supporting line
+    # 1. Headline hero box (compact so both charts fit above 1440x900 fold)
     st.markdown(
+        f"<div class='hero-loss'>"
         f"<div class='dec-headline'>Night delivery lost {format_inr_compact(abs(night_all['total_cm_after_store']))} "
         f"in 8 weeks. End free night delivery.</div>"
         f"<div class='dec-sub'>{format_inr_indian(night_all['cm_after_store_per_order'], 2)} per night order "
-        f"({night_all['orders']:,} orders across 896 store-nights)</div>",
+        f"({night_all['orders']:,} orders across 896 store-nights)</div>"
+        f"</div>",
         unsafe_allow_html=True,
     )
 
-    # 2. Four headline metric cards (visible above the fold at 1440x900)
+    # 2. Four headline metric cards
     dc1, dc2, dc3, dc4 = st.columns(4)
     dc1.metric(
         "Margin before store cost",
@@ -264,7 +455,7 @@ with tab_decision:
         "Store cost per order",
         format_inr_indian(night_all["avg_store_cost"], 2),
         border=True,
-        help="₹2,300 per store-night spread over delivered night orders.",
+        help="₹2,300 per store-night spread over delivered night orders (₹20,60,800 ÷ 29,343).",
     )
     dc3.metric(
         "Free delivery: margin per user",
@@ -279,37 +470,43 @@ with tab_decision:
         help=f"No measurable lift. Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%.",
     )
 
-    # 3. Margin bridge and weekly lift side by side (stacked on phone)
+    # 3. Margin bridge & weekly novelty lift side by side
     c1, c2 = st.columns(2)
     with c1:
-        fig_w, t_w, cap_w = make_margin_bridge(post_all, "night", "primary", height=300)
+        fig_w, t_w, cap_w = make_margin_bridge(post_all, "night", "primary", height=295)
         render_chart(fig_w, t_w, cap_w, key="dec_bridge_night")
     with c2:
-        fig_l, t_l, cap_l = make_weekly_lift_chart(wk_df, height=300)
+        fig_l, t_l, cap_l = make_weekly_lift_chart(wk_df, height=295)
         render_chart(fig_l, t_l, cap_l, key="dec_weekly_lift")
 
-    # 4. Store density grouped by city (night colour, break-even marker, gap once per city)
+    # 4. Store density grouped by city
     be_df = store_night_breakeven_df(store_nights_all, refs["m2_city_hb"], scenario="primary")
     fig_s, t_s, cap_s = make_store_density_chart(be_df, height=450)
     render_chart(fig_s, t_s, cap_s, key="dec_store_density")
 
     # 5. What we should do (PROJECTION)
     with st.container(border=True):
-        st.markdown("**What we should do** &nbsp;<span class='proj-pill'>PROJECTION</span>", unsafe_allow_html=True)
+        st.markdown("**What we should do** <span class='pill-proj'>PROJECTION</span>", unsafe_allow_html=True)
         st.markdown(
             "1. **Restore the ₹25 night fee** in all 4 cities now.\n"
             "2. **Run a 2-week fee-only baseline** with every city at 4 stores.\n"
-            "3. **Then trial 2 night stores** in Gurugram and Hyderabad for 6 weeks. Bengaluru and Mumbai stay at 4.\n\n"
-            f"Expected 8-week run rate: **+₹{plan_prim_l:.2f} lakh** (primary), "
-            f"**+₹{plan_r22_l:.2f} lakh** (22% refund), and **−₹{abs(plan_full_l):.2f} lakh** at full refund write-off "
-            f"(vs −₹{abs(today_full_l):.2f} lakh today on the same basis)."
+            "3. **Then trial 2 night stores** in Gurugram and Hyderabad for 6 weeks. Bengaluru and Mumbai stay at 4."
+        )
+        st.markdown(
+            "<div class='scen-strip'>"
+            f"<div class='scen-item'><div class='scen-lbl'>Primary formula (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_prim_l:.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>22% refund cost (8 wk)</div><div class='scen-val' style='color:#0F766E;'>+₹{plan_r22_l:.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Full refund write-off (8 wk)</div><div class='scen-val' style='color:#B91C1C;'>−₹{abs(plan_full_l):.2f} lakh</div></div>"
+            f"<div class='scen-item'><div class='scen-lbl'>Today, full refund (8 wk)</div><div class='scen-val' style='color:#B91C1C;'>−₹{abs(today_full_l):.2f} lakh</div></div>"
+            "</div>",
+            unsafe_allow_html=True,
         )
 
     # 6. When to stop & What we do not know
     p1, p2 = st.columns(2)
     with p1:
         with st.container(border=True):
-            st.markdown("**When to stop**")
+            st.markdown("<span class='pill-loss'>When to stop</span>", unsafe_allow_html=True)
             st.markdown(
                 "- Close a trial city if night margin after store cost stays negative over 6 weeks.\n"
                 "- Or if 15-minute on-time delivery drops more than 10 points below that city's 2-week fee-only period.\n"
@@ -317,28 +514,27 @@ with tab_decision:
             )
     with p2:
         with st.container(border=True):
-            st.markdown("**What we do not know**")
+            st.markdown("<span class='pill-neutral'>What we do not know</span>", unsafe_allow_html=True)
             st.markdown(
                 "- Which 2 stores to keep in Gurugram and Hyderabad (we lack store location and distance data).\n"
                 "- How many orders and rider costs survive after cutting stores (untested).\n"
                 "- Whether 8 weeks is long enough to see lasting customer habit."
             )
 
-    # 7. Download buttons
-    dl1, dl2, _ = st.columns([1.2, 1.4, 2.4])
-    if refs["memo_pdf"]:
-        dl1.download_button("Download memo", data=refs["memo_pdf"], file_name="zippto_cfo_memo.pdf", mime="application/pdf", type="primary", width="stretch")
-    if refs["report_pdf"]:
-        dl2.download_button("Download full report", data=refs["report_pdf"], file_name="zippto_night_owl_report.pdf", mime="application/pdf", width="stretch")
+    # 7. Download buttons (mtime-keyed so never stale after push!)
+    dl1, dl2, _ = st.columns([1.3, 1.5, 2.2])
+    if memo_pdf_bytes:
+        dl1.download_button("Download memo (1-page PDF)", data=memo_pdf_bytes, file_name="zippto_cfo_memo.pdf", mime="application/pdf", type="primary", width="stretch", key="dl_dec_memo")
+    if report_pdf_bytes:
+        dl2.download_button("Download full report (PDF)", data=report_pdf_bytes, file_name="zippto_night_owl_report.pdf", mime="application/pdf", width="stretch", key="dl_dec_report")
 
 
 # ===========================================================================
-# TAB 2: DASHBOARD — FULL STAGE 1 REDESIGN (filters live ONLY here)
+# TAB 2: DASHBOARD (filters live ONLY here)
 # ===========================================================================
 with tab_dashboard:
-    # Filter bar inside bordered container (no sidebar!)
     with st.container(border=True):
-        f_top_l, f_top_r = st.columns([2.2, 1.0])
+        f_top_l, f_top_r = st.columns([2.2, 1.0], vertical_alignment="bottom")
         with f_top_l:
             sel_cities = st.pills(
                 "City",
@@ -407,7 +603,6 @@ with tab_dashboard:
         experiment_groups=group_list,
     )
 
-    # One plain sentence summarizing the selection
     city_txt = "All cities" if len(sel_cities) == len(all_cities) else (", ".join(sel_cities) if sel_cities else "No cities")
     band_txt = "night and day" if sel_band == "All" else sel_band.lower()
     grp_txt = "both groups" if sel_group == "All" else sel_group.lower()
@@ -424,7 +619,6 @@ with tab_dashboard:
         st.info(explain_empty_filter(sel_cities, sel_band, sel_group, sel_week_range))
         st.button("Reset filters", on_click=reset_filters, key="empty_reset")
     else:
-        # Six built-in metric cards (st.metric with border=True and help tooltip)
         k = compute_kpis(filtered, scenario=refund_mode)
         m_cols = st.columns(6)
         m_cols[0].metric(
@@ -466,7 +660,6 @@ with tab_dashboard:
         )
         st.caption(f"Delivery promise note: {k['promise_note']}.")
 
-        # Segmented control with three clean views
         dash_view = st.segmented_control(
             "View",
             options=["Economics", "Time", "Stores and orders"],
@@ -492,7 +685,7 @@ with tab_dashboard:
                 f_b, t_b, c_b = make_margin_bridge(filtered, present[0], refund_mode, height=320)
                 render_chart(f_b, t_b, c_b, key=f"dash_bridge_{present[0]}")
 
-            f_ct, t_ct, c_ct = make_margin_by_city(filtered, refund_mode, height=290)
+            f_ct, t_ct, c_ct = make_margin_by_city(filtered, refund_mode, height=295)
             render_chart(f_ct, t_ct, c_ct, key="dash_margin_city")
 
         # ---- View 2: Time ----
@@ -506,7 +699,6 @@ with tab_dashboard:
 
         # ---- View 3: Stores and orders (City -> Store -> Order drill-down) ----
         else:
-            # Keep drill state valid when top filters change
             valid_cities = sorted(filtered["city"].unique().tolist())
             if st.session_state["drill_city"] not in valid_cities:
                 st.session_state["drill_city"] = None
@@ -516,13 +708,12 @@ with tab_dashboard:
             d_city = st.session_state["drill_city"]
             d_store = st.session_state["drill_store"]
 
-            # Breadcrumb + Back button
             crumb_parts = ["All cities"]
             if d_city:
                 crumb_parts.append(d_city)
             if d_store:
                 crumb_parts.append(d_store)
-            bc_l, bc_r = st.columns([4, 1])
+            bc_l, bc_r = st.columns([4, 1], vertical_alignment="center")
             bc_l.markdown(f"**Path:** {' > '.join(crumb_parts)}")
             if d_city or d_store:
                 if bc_r.button("Back", width="stretch", key="drill_back"):
@@ -534,7 +725,6 @@ with tab_dashboard:
                     st.rerun()
 
             if d_city is None:
-                # Level 1: City table (click a row to drill down)
                 st.caption("Select a city row to view its stores.")
                 ct_df = summarize_by_group(filtered, ["city"], scenario=refund_mode).sort_values("net_gmv", ascending=False).reset_index(drop=True)
                 ct_show = pd.DataFrame({
@@ -566,14 +756,12 @@ with tab_dashboard:
                 )
                 sel_rows = evt.selection.rows if evt and hasattr(evt, "selection") else []
                 if sel_rows:
-                    picked_city = ct_show.iloc[sel_rows[0]]["City"]
-                    st.session_state["drill_city"] = picked_city
+                    st.session_state["drill_city"] = ct_show.iloc[sel_rows[0]]["City"]
                     st.session_state["drill_store"] = None
                     st.session_state["drill_order_id"] = None
                     st.rerun()
 
             elif d_store is None:
-                # Level 2: Store table for selected city (click a row to drill down)
                 st.caption(f"Select a store row in {d_city} to inspect its orders.")
                 c_orders = filtered[filtered["city"] == d_city]
                 st_df = summarize_by_group(c_orders, ["store_id", "night_enabled"], scenario=refund_mode)
@@ -616,7 +804,6 @@ with tab_dashboard:
                     st.rerun()
 
             else:
-                # Level 3: Individual orders for selected store + line-by-line margin breakdown
                 s_orders = filtered[(filtered["city"] == d_city) & (filtered["store_id"] == d_store)].copy()
                 if s_orders.empty:
                     st.info(f"No orders in {d_store} match the current filters. Click Back or Reset filters.")
@@ -640,64 +827,218 @@ with tab_dashboard:
                         width="stretch",
                     )
 
-                    st.caption(f"Select an order row to see its margin calculation line by line ({len(s_orders):,} matching orders).")
-                    o_show = pd.DataFrame({
-                        "Order ID": s_view["order_id"],
-                        "Placed (IST)": pd.to_datetime(s_view["created_at_ist"]).dt.strftime("%d %b %H:%M"),
-                        "Customer": s_view["customer_id"],
-                        "Band": s_view["hour_band"].str.title(),
-                        "Group": np.where(s_view["experiment_group"] == "free_delivery", "Free delivery", "Control"),
-                        "Order value (₹)": s_view["gmv"].round(2),
-                        "Fee (₹)": s_view["delivery_fee"].round(2),
-                        "Margin per order (₹)": s_view[cm_col].round(2),
-                        "On time": np.where(s_view["is_on_time"], "Yes", "No"),
-                    })
-                    evt = st.dataframe(
-                        o_show,
-                        hide_index=True,
-                        width="stretch",
-                        on_select="rerun",
-                        selection_mode="single-row",
-                        key="tbl_drill_order",
-                        column_config={
-                            "Order value (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-                            "Fee (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-                            "Margin per order (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-                        },
-                    )
-                    sel_rows = evt.selection.rows if evt and hasattr(evt, "selection") else []
-                    chosen_row = s_view.iloc[sel_rows[0]] if sel_rows else s_view.iloc[0]
-                    with st.container(border=True):
-                        st.markdown(f"**Margin calculation for order {chosen_row['order_id']}** ({chosen_row['store_id']}, {chosen_row['hour_band'].title()}, {pd.to_datetime(chosen_row['created_at_ist']).strftime('%d %b %Y %H:%M IST')})")
-                        st.dataframe(order_margin_breakdown(chosen_row, scenario=refund_mode), hide_index=True, width="stretch")
+                    if s_view.empty:
+                        st.info("No matching order ID or customer ID in this store slice.")
+                    else:
+                        st.caption(f"Select an order row to see its margin calculation line by line ({len(s_orders):,} matching orders).")
+                        o_show = pd.DataFrame({
+                            "Order ID": s_view["order_id"],
+                            "Placed (IST)": pd.to_datetime(s_view["created_at_ist"]).dt.strftime("%d %b %H:%M"),
+                            "Customer": s_view["customer_id"],
+                            "Band": s_view["hour_band"].str.title(),
+                            "Group": np.where(s_view["experiment_group"] == "free_delivery", "Free delivery", "Control"),
+                            "Order value (₹)": s_view["gmv"].round(2),
+                            "Fee (₹)": s_view["delivery_fee"].round(2),
+                            "Margin per order (₹)": s_view[cm_col].round(2),
+                            "On time": np.where(s_view["is_on_time"], "Yes", "No"),
+                        })
+                        evt = st.dataframe(
+                            o_show,
+                            hide_index=True,
+                            width="stretch",
+                            on_select="rerun",
+                            selection_mode="single-row",
+                            key="tbl_drill_order",
+                            column_config={
+                                "Order value (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+                                "Fee (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+                                "Margin per order (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+                            },
+                        )
+                        sel_rows = evt.selection.rows if evt and hasattr(evt, "selection") else []
+                        chosen_row = s_view.iloc[sel_rows[0]] if sel_rows else s_view.iloc[0]
+                        order_cm = float(chosen_row[cm_col])
+                        cm_pill = "pill-gain" if order_cm >= 0 else "pill-loss"
+                        with st.container(border=True):
+                            st.markdown(
+                                f"**Margin calculation for order {chosen_row['order_id']}** "
+                                f"<span class='{cm_pill}'>{format_inr_indian(order_cm, 2, plus=True)}</span>  \n"
+                                f"<span class='muted-note'>{chosen_row['store_id']} · {chosen_row['hour_band'].title()} · "
+                                f"{pd.to_datetime(chosen_row['created_at_ist']).strftime('%d %b %Y %H:%M IST')} · "
+                                f"{'Free delivery' if chosen_row['experiment_group'] == 'free_delivery' else 'Control'}</span>",
+                                unsafe_allow_html=True,
+                            )
+                            st.dataframe(order_margin_breakdown(chosen_row, scenario=refund_mode), hide_index=True, width="stretch")
 
 
 # ===========================================================================
-# TAB 3: EXPERIMENT (preserved content — Stage 4 redesigns this next)
+# TAB 3: EXPERIMENT (Complete Stage 4 redesign + Bonus 4A)
 # ===========================================================================
 with tab_experiment:
+    m4_sum = refs["m4_sum"]
+    itt_raw = refs["m4_itt"]
+    itt_m = itt_raw.set_index("metric")
+
+    # Verdict hero
     st.markdown(
-        "**Plain verdict:** End free night delivery and restore the ₹25 fee. "
-        "Free delivery lifted night orders **+14.85%** overall (0.747 vs 0.650 per user), "
-        "lost **−₹7.47 per user** before store cost and refunds (p = 0.0204), "
-        "and showed **no measurable lift in week 8 (−0.03%, likely range −7.1% to +7.5%)**."
+        f"<div class='hero-loss'>"
+        f"<div class='dec-headline'>Verdict: End free night delivery and restore the ₹25 fee.</div>"
+        f"<div class='dec-sub'>Free delivery lifted night orders {itt_m.loc['night_orders','lift_pct']:+.2f}% overall, "
+        f"lost {format_inr_indian(float(itt_m.loc['total_cm_primary','diff']), 2, plus=True)} per user "
+        f"(before store cost &amp; refunds, p = {fmt_p(float(itt_m.loc['total_cm_primary','p_value']))}), "
+        f"and had no measurable lift in week 8 ({wk8['lift_pct']:+.2f}%).</div>"
+        f"</div>",
+        unsafe_allow_html=True,
     )
-    fig_ex, t_ex, c_ex = make_weekly_lift_chart(wk_df, height=330)
+
+    # 4 experiment KPI cards (distinct labels from Decision tab!)
+    ec1, ec2, ec3, ec4 = st.columns(4)
+    ec1.metric(
+        "Night orders lift (8 wk)",
+        f"{itt_m.loc['night_orders','lift_pct']:+.2f}%",
+        border=True,
+        help="0.7467 vs 0.6501 night orders per assigned user (p < 0.0001). Overstates long-term run rate due to novelty decay.",
+    )
+    ec2.metric(
+        "Night conversion change",
+        f"{100.0 * itt_m.loc['night_converted','diff']:+.2f} pp",
+        border=True,
+        help="Share placing >=1 night order: 21.53% vs 21.18% (p = 0.3773 — no clear new-user acquisition).",
+    )
+    ec3.metric(
+        "Total margin diff / user",
+        format_inr_indian(float(itt_m.loc["total_cm_primary", "diff"]), 2, plus=True),
+        border=True,
+        help="Before store cost and refunds across all 42,000 assigned users (95% likely range: −₹13.67 to −₹1.16, p = 0.0204).",
+    )
+    ec4.metric(
+        "Week 8 lift (final week)",
+        f"{wk8['lift_pct']:+.2f}%",
+        border=True,
+        help=f"Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}% (p = {fmt_p(float(wk8['p_value']))}).",
+    )
+
+    # Core effects dot-plots (one panel per unit!)
+    (fo, to, co), (fc, tc, cc) = make_experiment_effects_charts(itt_raw, height=240)
+    p_l, p_r = st.columns(2)
+    with p_l:
+        render_chart(fo, to, co, key="exp_eff_orders")
+    with p_r:
+        render_chart(fc, tc, cc, key="exp_eff_margin")
+
+    # Weekly novelty decay + compact phase strip
+    fig_ex, t_ex, c_ex = make_weekly_lift_chart(wk_df, height=300)
     render_chart(fig_ex, t_ex, c_ex, key="exp_weekly_lift")
+    phases = m4_sum["novelty_phases"]
+    st.markdown(
+        "<div class='scen-strip'>"
+        + "".join(
+            f"<div class='scen-item'><div class='scen-lbl'>{ph['weeks']}</div>"
+            f"<div class='scen-val'>{ph['lift_pct']:+.1f}% lift "
+            f"<span class='muted-note'>(p = {fmt_p(ph['p_value'])})</span></div></div>"
+            for ph in phases
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
-    core = ["night_converted", "night_orders", "day_orders", "total_orders", "night_cm_primary", "day_cm_primary", "total_cm_primary"]
-    itt_show = refs["m4_itt"][refs["m4_itt"]["metric"].isin(core)][["label", "control_mean", "treat_mean", "diff", "ci_low", "ci_high", "p_value"]].copy()
-    itt_show["p_value"] = itt_show["p_value"].map(fmt_p)
-    itt_show.columns = ["Metric (42,000 assigned users)", "Control", "Free delivery", "Difference", "Low (95%)", "High (95%)", "p-value"]
-    st.dataframe(itt_show, hide_index=True, width="stretch")
+    # Formatted plain-English core effects table + full stats in expander
+    st.markdown("<div class='sub-head'>Core results across all 42,000 assigned users</div>", unsafe_allow_html=True)
+    core_specs = [
+        ("night_converted", "Placed >=1 night order (%)", lambda v: f"{100*v:.2f}%", lambda v: f"{100*v:+.2f} pp"),
+        ("night_orders", "Night orders per user", lambda v: f"{v:.4f}", lambda v: f"{v:+.4f}"),
+        ("day_orders", "Day orders per user", lambda v: f"{v:.4f}", lambda v: f"{v:+.4f}"),
+        ("total_orders", "Total orders per user", lambda v: f"{v:.4f}", lambda v: f"{v:+.4f}"),
+        ("night_cm_primary", "Night margin per user (pre-store)", lambda v: format_inr_indian(v, 2), lambda v: format_inr_indian(v, 2, plus=True)),
+        ("day_cm_primary", "Day margin per user (pre-refund)", lambda v: format_inr_indian(v, 2), lambda v: format_inr_indian(v, 2, plus=True)),
+        ("total_cm_primary", "Total margin per user (pre-store)", lambda v: format_inr_indian(v, 2), lambda v: format_inr_indian(v, 2, plus=True)),
+    ]
+    itt_fmt_rows = []
+    for key, label, f_lvl, f_diff in core_specs:
+        r = itt_m.loc[key]
+        itt_fmt_rows.append({
+            "Metric": label,
+            "Control (20,902)": f_lvl(float(r["control_mean"])),
+            "Free delivery (21,098)": f_lvl(float(r["treat_mean"])),
+            "Difference": f_diff(float(r["diff"])),
+            "Likely range (95%)": f"[{f_diff(float(r['ci_low']))}, {f_diff(float(r['ci_high']))}]",
+            "p-value": fmt_p(float(r["p_value"])),
+        })
+    st.dataframe(pd.DataFrame(itt_fmt_rows), hide_index=True, width="stretch")
 
-    st.markdown("**City results (exploratory — not powered separately)**")
-    cex = refs["m4_city"][["city", "n_control", "n_treat", "night_orders_lift_pct", "night_orders_lift_ci_low", "night_orders_lift_ci_high", "night_orders_p_raw", "night_orders_p_holm", "total_cm_diff"]].copy()
-    cex["night_orders_p_raw"] = cex["night_orders_p_raw"].map(fmt_p)
-    cex["night_orders_p_holm"] = cex["night_orders_p_holm"].map(fmt_p)
-    cex["total_cm_diff"] = cex["total_cm_diff"].map(lambda v: format_inr_indian(v, 2, plus=True))
-    cex.columns = ["City", "Control users", "Free delivery users", "Night lift (%)", "Low (%)", "High (%)", "p (raw)", "p (adjusted)", "Total margin diff"]
-    st.dataframe(cex, hide_index=True, width="stretch")
+    with st.expander("Full statistics table (all 14 metrics, bootstrap p-values, and refund sensitivities)"):
+        full_itt = itt_raw[["label", "control_mean", "treat_mean", "diff", "ci_low", "ci_high", "lift_pct", "p_value", "p_bootstrap"]].copy()
+        for col in ("control_mean", "treat_mean", "diff", "ci_low", "ci_high"):
+            full_itt[col] = full_itt[col].map(lambda v: fmt_est(float(v), signed=col in ("diff", "ci_low", "ci_high")))
+        full_itt["lift_pct"] = full_itt["lift_pct"].map(lambda v: f"{float(v):+.2f}%")
+        full_itt["p_value"] = full_itt["p_value"].map(fmt_p)
+        full_itt["p_bootstrap"] = full_itt["p_bootstrap"].map(fmt_p)
+        full_itt.columns = ["Metric", "Control", "Free delivery", "Diff", "Low (95%)", "High (95%)", "Lift (%)", "p (Welch/z)", "p (bootstrap)"]
+        st.dataframe(full_itt, hide_index=True, width="stretch")
+
+    # Randomisation balance check & conditional AOV
+    bal_l, bal_r = st.columns([1.3, 1.0])
+    with bal_l:
+        with st.container(border=True):
+            st.markdown("**Randomisation check (pre-launch weeks 1–8)**")
+            srm_p = float(m4_sum["srm"]["p_value"])
+            cmix_p = float(m4_sum["city_mix_chi2"]["p_value"])
+            st.markdown(
+                f"<span class='pill-gain'>Group split balanced (p = {fmt_p(srm_p)})</span> &nbsp;"
+                f"<span class='pill-gain'>City mix balanced (p = {fmt_p(cmix_p)})</span>",
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                "<div class='muted-note' style='margin-top:6px;'>"
+                "Pre-launch orders, GMV, margin, and AOV match across groups. Two secondary checks were slightly imbalanced "
+                "(any pre-launch order +1.05 pp, p = 0.0017; signup tenure +2.95 days, p = 0.0088). "
+                "Adjusting for baseline activity widens the total margin loss from −₹7.47 to −₹10.04/user, so the conclusion holds."
+                "</div>",
+                unsafe_allow_html=True,
+            )
+            with st.expander("Show pre-launch balance table"):
+                bdf = refs["m4_bal"][["label", "control_mean", "treat_mean", "diff", "ci_low", "ci_high", "p_value"]].copy()
+                bdf["p_value"] = bdf["p_value"].map(fmt_p)
+                bdf.columns = ["Pre-launch metric", "Control", "Free delivery", "Difference", "Low (95%)", "High (95%)", "p-value"]
+                st.dataframe(bdf, hide_index=True, width="stretch")
+    with bal_r:
+        with st.container(border=True):
+            st.markdown("**Average order value** <span class='pill-neutral'>Ordering users only</span>", unsafe_allow_html=True)
+            aov_df = refs["m4_aov"].copy()
+            night_aov = aov_df[aov_df["segment"].str.contains("Night")].iloc[0]
+            st.markdown(
+                f"<div class='body-text' style='margin-top:6px;'>Night basket size barely moved: "
+                f"<b>{format_inr_indian(float(night_aov['treat_aov']), 2)}</b> vs "
+                f"<b>{format_inr_indian(float(night_aov['control_aov']), 2)}</b> "
+                f"({float(night_aov['diff']):+.2f}, p = {fmt_p(float(night_aov['p_value_cluster_z']))}).</div>"
+                "<div class='muted-note' style='margin-top:6px;'>Caveat: AOV only covers customers who placed an order, so it is not a randomised user-level comparison.</div>",
+                unsafe_allow_html=True,
+            )
+            with st.expander("Show AOV table"):
+                a_show = aov_df[["segment", "control_aov", "treat_aov", "diff", "ci_low", "ci_high", "p_value_cluster_z"]].copy()
+                a_show["control_aov"] = a_show["control_aov"].map(lambda v: format_inr_indian(float(v), 2))
+                a_show["treat_aov"] = a_show["treat_aov"].map(lambda v: format_inr_indian(float(v), 2))
+                a_show["diff"] = a_show["diff"].map(lambda v: f"{float(v):+.2f}")
+                a_show["ci_low"] = a_show["ci_low"].map(lambda v: f"{float(v):+.2f}")
+                a_show["ci_high"] = a_show["ci_high"].map(lambda v: f"{float(v):+.2f}")
+                a_show["p_value_cluster_z"] = a_show["p_value_cluster_z"].map(fmt_p)
+                a_show.columns = ["Segment", "Control", "Free delivery", "Diff (₹)", "Low (₹)", "High (₹)", "p-value"]
+                st.dataframe(a_show, hide_index=True, width="stretch")
+
+    # City subgroup readout (EXPLORATORY)
+    st.markdown("<div class='sub-head'>City results <span class='pill-proj'>EXPLORATORY</span></div>", unsafe_allow_html=True)
+    fig_ce, t_ce, c_ce = make_city_exploratory_lift_chart(refs["m4_city"], height=235)
+    render_chart(fig_ce, t_ce, c_ce, key="exp_city_lift")
+    with st.expander("Show exploratory city table"):
+        cex = refs["m4_city"][["city", "n_control", "n_treat", "night_orders_lift_pct", "night_orders_lift_ci_low", "night_orders_lift_ci_high", "night_orders_p_raw", "night_orders_p_holm", "total_cm_diff"]].copy()
+        cex["night_orders_lift_pct"] = cex["night_orders_lift_pct"].map(lambda v: f"{float(v):+.2f}%")
+        cex["night_orders_lift_ci_low"] = cex["night_orders_lift_ci_low"].map(lambda v: f"{float(v):+.1f}%")
+        cex["night_orders_lift_ci_high"] = cex["night_orders_lift_ci_high"].map(lambda v: f"{float(v):+.1f}%")
+        cex["night_orders_p_raw"] = cex["night_orders_p_raw"].map(fmt_p)
+        cex["night_orders_p_holm"] = cex["night_orders_p_holm"].map(fmt_p)
+        cex["total_cm_diff"] = cex["total_cm_diff"].map(lambda v: format_inr_indian(float(v), 2, plus=True))
+        cex.columns = ["City", "Control users", "Free delivery users", "Night lift", "Low (95%)", "High (95%)", "p (raw)", "p (adjusted)", "Total margin diff"]
+        st.dataframe(cex, hide_index=True, width="stretch")
 
     # ---- Bonus 4A: Daytime order spillover ----
     b4a = refs["bonus_4a"]
@@ -708,20 +1049,24 @@ with tab_experiment:
         m4 = b4a["matched_did_att"]
         u4 = b4a["universe"]
         pt4 = m4["pre_trend_check"]
-        st.markdown(
-            f"**1. Randomised evidence (causal):** Free-delivery users placed **{r4['treat_mean']:.4f}** day orders "
-            f"vs **{r4['control_mean']:.4f}** for control — a difference of **{r4['diff']:+.4f} day orders/user** "
-            f"({r4['lift_pct']:+.2f}%, likely range 95%: **[{r4['ci_low']:+.4f}, {r4['ci_high']:+.4f}]**, p = {fmt_p(r4['p_value'])}). "
-            "No clear change in daytime orders.\n\n"
-            f"**2. Matched comparison (observational — does not prove cause):** Across **{u4['strata_matched']}** of "
-            f"{u4['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata "
-            f"(**{u4['night_users_matched']:,}** of {u4['night_users_all']:,} night users matched, {u4['night_match_rate_pct']:.2f}%; "
-            f"**{u4['non_night_users_matched']:,}** non-night users), both groups averaged **{m4['pre_day_mean_both']:.4f}** "
-            f"pre-launch day orders. Post-launch, night users averaged **{m4['post_day_mean_night_users']:.4f}** ({m4['delta_night_users']:+.4f}) "
-            f"vs **{m4['post_day_mean_non_night_users']:.4f}** ({m4['delta_non_night_users']:+.4f}) for matched non-night users — "
-            f"a difference-in-differences of **{m4['did_estimate']:+.4f} day orders/user** "
-            f"(95% CI: **[{m4['ci_low']:+.4f}, {m4['ci_high']:+.4f}]**, p = {fmt_p(m4['p_value'])})."
-        )
+        b_l, b_r = st.columns(2)
+        with b_l:
+            with st.container(border=True):
+                st.markdown("**1. Randomised evidence** <span class='pill-gain'>Causal</span>", unsafe_allow_html=True)
+                st.markdown(
+                    f"Free-delivery users placed **{r4['treat_mean']:.4f}** day orders vs **{r4['control_mean']:.4f}** for control — "
+                    f"a difference of **{r4['diff']:+.4f} day orders/user** ({r4['lift_pct']:+.2f}%, likely range 95%: "
+                    f"**[{r4['ci_low']:+.4f}, {r4['ci_high']:+.4f}]**, p = {fmt_p(r4['p_value'])}). No clear change."
+                )
+        with b_r:
+            with st.container(border=True):
+                st.markdown("**2. Matched comparison** <span class='pill-neutral'>Observational — not causal</span>", unsafe_allow_html=True)
+                st.markdown(
+                    f"Across **{u4['strata_matched']}** of {u4['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata "
+                    f"(**{u4['night_users_matched']:,}** of {u4['night_users_all']:,} night users matched, {u4['night_match_rate_pct']:.2f}%), "
+                    f"both groups started at **{m4['pre_day_mean_both']:.4f}** day orders. Difference-in-differences: "
+                    f"**{m4['did_estimate']:+.4f} day orders/user** (95% CI: **[{m4['ci_low']:+.4f}, {m4['ci_high']:+.4f}]**, p = {fmt_p(m4['p_value'])})."
+                )
         fig_4a, t_4a, c_4a = make_4a_ci_chart(b4a, height=250)
         render_chart(fig_4a, t_4a, c_4a, key="exp_bonus_4a_ci")
         st.caption(
@@ -735,64 +1080,204 @@ with tab_experiment:
             t4.columns = ["Comparison", "Evidence type", "Users compared", "Estimate (orders/user)", "Low (95%)", "High (95%)", "p-value"]
             st.dataframe(t4, hide_index=True, width="stretch")
 
+    # Limitations
+    with st.expander("Experiment limitations"):
+        for lim in m4_sum["limitations"]:
+            st.markdown(f"- {lim}")
+
 
 # ===========================================================================
-# TAB 4: SIMULATOR (preserved verified logic — Stage 3 redesigns layout next)
+# TAB 4: SIMULATOR (Complete Stage 3 redesign — RESULT FIRST + Presets)
 # ===========================================================================
 with tab_simulator:
-    st.info("PROJECTION — only ₹25 and ₹0 were tested; store cuts, order retention, and rider-cost changes are assumptions.")
-    st.markdown("**Formula:** `orders × retained × (margin before store cost − extra rider cost − refund cost) − (2,300 × 56 × stores)`")
-    sc1, sc2, sc3 = st.columns(3)
-    sim_fee = sc1.radio("Fee scenario", options=[25, 0], horizontal=True, format_func=lambda v: f"₹{v} (control)" if v == 25 else "₹0 (free delivery)")
-    sim_refund = sc2.radio("Refund cost", options=["none", "22%", "full"], horizontal=True, format_func=lambda k: {"none": "No refund cost", "22%": "22% of refund", "full": "Full (100%)"}[k])
-    sim_rider = sc3.slider("Rider cost per night order (₹)", 50, 75, 58, 1)
+    # Read live state for top-of-page result card BEFORE rendering sliders
+    cur_fee = int(st.session_state["sim_fee_ctrl"])
+    cur_ref = str(st.session_state["sim_ref_ctrl"])
+    cur_rider = float(st.session_state["sim_rider"])
+    st_map = {c: int(st.session_state[f"sim_st_{c}"]) for c in sim_cities}
+    ret_map = {c: float(st.session_state[f"sim_ret_{c}"]) / 100.0 for c in sim_cities}
 
-    sim_cities = sorted(sim_arms_df["city"].unique().tolist())
-    default_st = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
-    cols_s = st.columns(len(sim_cities))
-    st_map, ret_map = {}, {}
-    for ui, city in zip(cols_s, sim_cities):
-        with ui:
-            st_map[city] = st.slider(f"{city} stores", 1, 4, default_st.get(city, 4), 1, key=f"sim_st_{city}")
-            ret_map[city] = st.slider(f"{city} retained (%)", 50, 100, 100, 1, key=f"sim_ret_{city}") / 100.0
-
-    sim_df = simulate_night_results(sim_arms_df, sim_fee, st_map, ret_map, float(sim_rider), sim_refund)
+    sim_df = simulate_night_results(sim_arms_df, cur_fee, st_map, ret_map, cur_rider, cur_ref)
     tot = float(sim_df["net_result_8wk"].sum())
-    refund_lbl = {"none": "no refund cost", "22%": "22% refund", "full": "full refund"}[sim_refund]
-    st.metric("Total 8-week result (PROJECTION)", format_inr_compact(tot, plus=True), border=True)
+    refund_lbl = {"none": "no refund cost", "22%": "22% refund", "full": "full refund"}[cur_ref]
+    hero_cls = "sim-hero-gain" if tot >= 0 else "sim-hero-loss"
+    val_col = C_GAIN if tot >= 0 else C_LOSS
 
-    fig_sim = go.Figure(go.Bar(
-        x=sim_df["city"], y=sim_df["net_result_lakh"],
-        marker_color=[C_GAIN if v >= 0 else C_LOSS for v in sim_df["net_result_lakh"]],
-        text=[f"{'+' if v > 0 else ('−' if v < 0 else '')}₹{abs(v):.2f}L" for v in sim_df["net_result_lakh"]],
-        textposition="outside", textfont=dict(size=12, color=C_TEXT),
-    ))
-    fig_sim.add_hline(y=0, line_color=C_TEXT, line_width=1)
-    apply_chart_theme(fig_sim, y_title="8-week result (₹ lakh)", height=300, show_legend=False)
-    fig_sim.update_yaxes(range=[min(-2.5, float(sim_df["net_result_lakh"].min()) - 0.8), max(2.0, float(sim_df["net_result_lakh"].max()) + 0.8)])
-    render_chart(fig_sim, f"Projection: {format_inr_compact(tot, plus=True)} (₹{sim_fee} fee, {refund_lbl}, ₹{sim_rider} rider)", "Values above zero are profit; below zero are losses.", key="sim_city_bar")
+    # Honest break-even sentence
+    cannot_be = sim_df[sim_df["breakeven_retention_pct"].isna() | (sim_df["breakeven_retention_pct"] > 100.0)]["city"].tolist()
+    if cannot_be:
+        verdict_line = (
+            f"<b>Cannot break even with current settings in {', '.join(cannot_be)}</b> "
+            "(needs more than 100% of expected orders at that store count and cost assumption)."
+        )
+    else:
+        req = float(sim_df["breakeven_retention_pct"].max())
+        verdict_line = f"Every city breaks even if each keeps at least <b>{req:.1f}%</b> of expected orders."
+
+    # 1. RESULT FIRST (huge card at the top of the tab!)
+    st.markdown(
+        f"<div class='sim-hero {hero_cls}'>"
+        "<div class='sim-kicker'>Total 8-week night result <span class='pill-proj'>PROJECTION</span></div>"
+        f"<div class='sim-big' style='color:{val_col};'>{format_inr_compact(tot, plus=True)}</div>"
+        f"<div class='sim-verdict'>{verdict_line}</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    # Hidden/compact screen-reader & AppTest metric mirror kept minimal inside 3 summary columns
+    s_m1, s_m2, s_m3 = st.columns(3)
+    s_m1.metric("Total 8-week result (PROJECTION)", format_inr_compact(tot, plus=True), border=True)
+    s_m2.metric("Active night stores", f"{sum(st_map.values())} of 16", border=True, help="Total night-enabled stores kept open across the 4 cities.")
+    s_m3.metric("Fixed store cost (8 wk)", format_inr_compact(float(sim_df["fixed_store_cost"].sum())), border=True, help="₹2,300 × 56 nights × active stores.")
+
+    # 2. One-click Preset buttons
+    st.caption("Quick scenarios:")
+    pr1, pr2, pr3, pr4 = st.columns(4)
+    pr1.button("Recommended plan (+₹1.47L)", on_click=apply_sim_preset, args=(25, "none", PLAN_STORES, 100, 58), type="primary", width="stretch", key="pre_plan")
+    pr2.button("Fee only, 4 stores (−₹3.68L)", on_click=apply_sim_preset, args=(25, "none", {c: 4 for c in sim_cities}, 100, 58), width="stretch", key="pre_fee4")
+    pr3.button("Plan, full refund (−₹2.07L)", on_click=apply_sim_preset, args=(25, "full", PLAN_STORES, 100, 58), width="stretch", key="pre_full")
+    pr4.button("Reset", on_click=apply_sim_preset, args=(25, "none", PLAN_STORES, 100, 58), width="stretch", key="pre_reset")
+
+    # 3. Main controls
+    with st.container(border=True):
+        sc1, sc2, sc3 = st.columns([1.1, 1.3, 1.2])
+        sc1.segmented_control(
+            "Fee scenario (tested only)",
+            options=[25, 0],
+            format_func=lambda v: f"₹{v} (control)" if v == 25 else "₹0 (free)",
+            selection_mode="single",
+            required=True,
+            key="sim_fee_ctrl",
+        )
+        sc2.segmented_control(
+            "Refund cost treatment",
+            options=["none", "22%", "full"],
+            format_func=lambda k: {"none": "No refund cost", "22%": "22%", "full": "Full (100%)"}[k],
+            selection_mode="single",
+            required=True,
+            key="sim_ref_ctrl",
+        )
+        sc3.slider("Rider cost per night order (₹)", 50, 75, key="sim_rider")
+
+        # 4. City store count & retention neatly inside expander
+        with st.expander("Adjust stores (1–4) and retained orders (%) per city", expanded=False):
+            c_grid = st.columns(2)
+            for idx_c, city in enumerate(sim_cities):
+                with c_grid[idx_c % 2]:
+                    st.markdown(f"**{city}**")
+                    st.segmented_control(
+                        f"{city} night stores",
+                        options=[1, 2, 3, 4],
+                        selection_mode="single",
+                        required=True,
+                        key=f"sim_st_{city}",
+                        label_visibility="collapsed",
+                    )
+                    st.slider(f"{city} retained orders (%)", 50, 100, key=f"sim_ret_{city}")
+
+    # 5. Horizontal city bar chart + formatted calculation table
+    fig_sim, t_sim, c_sim = make_sim_city_bar(sim_df, cur_fee, refund_lbl, cur_rider, height=270)
+    render_chart(fig_sim, t_sim, c_sim, key="sim_city_bar")
+
+    tbl_sim = pd.DataFrame({
+        "City": sim_df["city"],
+        "Stores": sim_df["stores"],
+        "Orders (8 wk)": sim_df["retained_orders"].round(0).astype(int),
+        "Unit margin (pre-store)": sim_df["unit_margin"].map(lambda v: format_inr_indian(float(v), 2, plus=True)),
+        "Store cost (8 wk)": sim_df["fixed_store_cost"].map(lambda v: format_inr_indian(float(v), 0)),
+        "8-week result": sim_df["net_result_8wk"].map(lambda v: format_inr_compact(float(v), plus=True)),
+        "Retained to break even": sim_df["breakeven_retention_pct"].map(lambda v: "N/A" if pd.isna(v) else f"{float(v):.1f}%"),
+    })
+    st.dataframe(tbl_sim, hide_index=True, width="stretch")
+
+    st.info(
+        "**Formula:** `orders × retained × (margin before store cost − extra rider cost − refund cost) − (2,300 × 56 × stores)`.  \n"
+        "Only ₹25 and ₹0 were tested in the experiment; store cuts, order retention, and rider-cost changes are **assumptions**."
+    )
 
 
 # ===========================================================================
-# TAB 5: ANSWERS AND DATA (preserved verified content — Stage 4 polishes next)
+# TAB 5: ANSWERS AND DATA (Complete Stage 4 redesign)
 # ===========================================================================
 with tab_data:
+    m3_rows, m3_csv = build_m3_answer_rows(refs["m3"], orders_all)
+
+    # Top download strip
+    st.markdown("<div class='section-head'>Downloads</div>", unsafe_allow_html=True)
+    d1, d2, d3 = st.columns(3)
+    d1.download_button(
+        "Download 12 answers (CSV)",
+        data=m3_csv.to_csv(index=False).encode("utf-8"),
+        file_name="zippto_12_answers.csv",
+        mime="text/csv",
+        width="stretch",
+        key="dl_data_csv",
+    )
+    if memo_pdf_bytes:
+        d2.download_button("Download CFO memo (PDF)", data=memo_pdf_bytes, file_name="zippto_cfo_memo.pdf", mime="application/pdf", width="stretch", key="dl_data_memo")
+    if report_pdf_bytes:
+        d3.download_button("Download full report (PDF)", data=report_pdf_bytes, file_name="zippto_night_owl_report.pdf", mime="application/pdf", width="stretch", key="dl_data_report")
+
+    # 12 business questions with visible formatted answer + SQL expander
     st.markdown("<div class='section-head'>The 12 business questions</div>", unsafe_allow_html=True)
-    for item in refs["m3"]:
-        df_q = pd.DataFrame(item["result"]).copy()
-        if item["id"] == "Q12" and "pct_lift_vs_control" in df_q.columns:
-            df_q["pct_lift_vs_control"] = df_q.apply(lambda r: "" if r["experiment_group"] == "control" else f"{float(r['pct_lift_vs_control']):+.2f}%", axis=1)
-        for c in ("duplicates_removed_total", "test_duplicates", "non_test_duplicates", "night_orders", "on_time_orders", "repeat_night_customers"):
-            if c in df_q.columns:
-                df_q[c] = df_q[c].astype(int)
-        with st.expander(f"{item['id']}: {item['question']}"):
+    m3_by_id = {x["id"]: x for x in refs["m3"]}
+    for row in m3_rows:
+        item = m3_by_id[row["id"]]
+        st.markdown(
+            f"<div class='q-card'>"
+            f"<div class='q-left'><span class='pill-night'>{row['id']}</span>&nbsp; {row['question']}</div>"
+            f"<div class='q-ans'>{row['answer']}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        with st.expander(f"Show SQL and table for {row['id']}"):
+            df_q = pd.DataFrame(item["result"]).copy()
+            if item["id"] == "Q12" and "pct_lift_vs_control" in df_q.columns:
+                df_q["pct_lift_vs_control"] = df_q.apply(
+                    lambda r: "" if r["experiment_group"] == "control" else f"{float(r['pct_lift_vs_control']):+.2f}%",
+                    axis=1,
+                )
+            for c in ("duplicates_removed_total", "test_duplicates", "non_test_duplicates", "night_orders", "on_time_orders", "repeat_night_customers"):
+                if c in df_q.columns:
+                    df_q[c] = df_q[c].astype(int)
+            df_q.columns = [c.replace("_", " ").capitalize() for c in df_q.columns]
             st.dataframe(df_q, hide_index=True, width="stretch")
             st.code(item["sql"], language="sql")
 
-    st.markdown("<div class='section-head'>Data quality summary</div>", unsafe_allow_html=True)
-    st.dataframe(refs["cleaning_log"], hide_index=True, width="stretch")
+    # Data quality summary (M1)
+    st.markdown("<div class='section-head'>Data quality summary (M1)</div>", unsafe_allow_html=True)
+    cl = refs["cleaning_log"].copy()
+    cl_show = pd.DataFrame({
+        "Step": cl["step"].astype(int),
+        "Issue or step": cl["name"],
+        "Rows before": cl["rows_before"].map(lambda v: f"{int(v):,}"),
+        "Rows affected": cl["rows_affected"].map(lambda v: f"{int(v):+,}"),
+        "Rows after": cl["rows_after"].map(lambda v: f"{int(v):,}"),
+        "Fix and detail": cl["notes"],
+    })
+    st.dataframe(cl_show, hide_index=True, width="stretch")
     st.markdown(
         "- **City spellings:** 102,359 raw rows standardized from 13 spellings to 4 canonical cities.\n"
         "- **Blank delivered minutes:** 18,921 raw blanks are all cancelled (8,793) or refunded (10,128) rows; zero delivered rows are blank.\n"
-        "- **AI judgment:** Built with Antigravity, cross-checked by Claude. Both initially reported 17,469 night/day flips due to arbitrary duplicate order; fixed app-first SQL gave 17,377."
+        "- **Post-launch store-night spine:** 16 night-enabled stores × 56 nights (28 Sep to 22 Nov 2026) = **896 store-nights** (0 zero-order; excludes 36 refund logs dated 23 Nov)."
     )
+
+    # AI judgment & what broke (M7 — readable cards, zero sideways scrolling!)
+    st.markdown("<div class='section-head'>AI judgment and what broke (M7)</div>", unsafe_allow_html=True)
+    st.markdown(
+        "Directed by **Mohd Amaan Arif** (set up GitHub/Streamlit Cloud, approved D1–D6, chose the 4/4/2/2 plan and stop rule, "
+        "verified the live app and PDFs directly, enforced the code freeze after Bonus 4A), built with **Antigravity**, "
+        "and cross-checked by **Claude**."
+    )
+    m7_cases = [
+        ("Arbitrary duplicate tie-break", "Initial audits gave 17,469 night/day flips (shared assumption). Deterministic app-first SQL gave 17,377 deduped all; IST times match either way."),
+        ("2-store vs 4-store break-even", "Report §3.3 initially showed 2-store break-even beside 4-store results (Mumbai 50.6% vs 101.2%). Caught by Claude vs Simulator; fixed and tested."),
+        ("Mixed night/day city bar chart", "Stage 1 chart blended night and day and said every city was positive. Split into separate Night and Day bars with dynamic titles."),
+        ("Rounded minimum chart titles", "Titles printed '₹90 or more' (actual ₹89.63) and '+₹97+' (actual ₹96.98). Updated to exact 2-decimal minimums from filtered data plus tests."),
+        ("Duplicate Streamlit chart IDs", "Shared chart calls conflicted during Stage 1 redesign. Added unique explicit key arguments to every chart render."),
+        ("DuckDB DECIMAL export", "Parquet exported decimal 7.0 packaging cost, raising TypeError in pandas. Fixed with explicit DOUBLE casts in export and float64 casts on load."),
+    ]
+    mc1, mc2 = st.columns(2)
+    for idx_m, (head, body) in enumerate(m7_cases):
+        with (mc1 if idx_m % 2 == 0 else mc2):
+            with st.container(border=True):
+                st.markdown(f"**{head}**  \n<span class='muted-note'>{body}</span>", unsafe_allow_html=True)
