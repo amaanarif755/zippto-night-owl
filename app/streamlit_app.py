@@ -1339,8 +1339,8 @@ with tab_data:
     # AI judgment & what broke (M7 — readable cards, zero sideways scrolling!)
     st.markdown("<div class='section-head'>AI judgment and what broke (M7)</div>", unsafe_allow_html=True)
     st.markdown(
-        "Directed by **Mohd Amaan Arif** (set up GitHub/Streamlit Cloud, approved D1–D6, chose the 4/4/2/2 plan and stop rule, "
-        "verified the live app and PDFs directly, enforced the code freeze after Bonus 4A), built with **Antigravity**, "
+        "I directed this project end to end (set up GitHub/Streamlit Cloud, approved D1–D6, chose the 4/4/2/2 plan and stop rule, "
+        "verified the live app and PDFs directly, and enforced the code freeze after Bonus 4A), built with **Antigravity**, "
         "and cross-checked by **Claude**."
     )
     m7_cases = [

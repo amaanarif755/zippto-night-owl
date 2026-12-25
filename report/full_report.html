@@ -440,38 +440,38 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
 <ul><li>Night and day delivery promises differ: 100% of night orders promise 15 min (mean delivered 12.51 min, 80.3% on-time) while 100% of day orders promise 10 min (66.6% on-time). Do not compare night vs day on-time % as an apples-to-apples speed win.</li><li>Eight weeks is short: cannot establish long-term habit formation, steady-state retention after novelty fades, or annual LTV impact.</li><li>Shared stores and riders across treatment and control (SUTVA / interference): free-delivery demand spikes share the same 16 night-enabled stores and rider pool as control users, potentially creating spillover/congestion effects.</li><li>City subgroup results are exploratory: lower statistical power per city and multiple comparisons across 4 cities (Holm-adjusted p-values reported alongside raw p-values).</li><li>Experiment scope: tests INR 0 vs INR 25 night delivery fee only — NOT whether midnight-to-4 AM delivery itself should exist (fixed store cost INR 2,300/store-night and INR 58 rider cost remain under both arms).</li><li>Post-selection AOV: AOV is measured only among users who placed an order; it can shift from compositional selection even with no within-user basket effect.</li><li>No pre-launch night baseline: midnight-to-4 AM service launched simultaneously with the experiment on 28 Sep 2026, so pre-period balance checks rely on daytime behaviour (W1-W8).</li><li>Unobserved externalities: no data on competitor/app substitution, new-user acquisition, or post-week-16 retention.</li></ul>
 
 <h2>7. AI Judgment Log (M7)</h2>
-<p>I directed this project end to end using a two-AI workflow for speed and independent checking: <b>Mohd Amaan Arif</b> (author) set up the repo and live deployment, approved every definition (D1–D6), gated each phase, made the business recommendation, and checked the live app and PDFs directly; <b>Antigravity</b> wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; and <b>Claude</b> independently cross-checked numbers from the raw files and fresh repo clones.</p>
+<p>I directed this project end to end using a two-AI workflow for speed and independent checking: I set up the repo and live deployment, approved every definition (D1–D6), gated each phase, made the business recommendation, and checked the live app and PDFs directly; <b>Antigravity</b> wrote the SQL pipeline, analysis, dashboard, tests, and PDF generator; and <b>Claude</b> independently cross-checked numbers from the raw files and fresh repo clones.</p>
 <table style="font-size:6.8pt;line-height:1.22;">
   <thead><tr><th class="left">Area</th><th class="left">Who Did What</th><th class="left">Specific Error Caught / Verification</th></tr></thead>
   <tbody>
     <tr>
       <td class="left"><b>Data Audit &amp; Traps</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> scoped the audit, reviewed ambiguities, and approved D1–D6. <b>Antigravity</b> profiled 340,249 raw rows; <b>Claude</b> cross-checked raw CSV counts.</td>
+      <td class="left"><b>I</b> scoped the audit, reviewed ambiguities, and approved D1–D6. <b>Antigravity</b> profiled 340,249 raw rows; <b>Claude</b> cross-checked raw CSV counts.</td>
       <td class="left">Caught <code>2026-11-23</code> holding only 36 refund logs (avoided 16 phantom zero-order store-nights, +₹36,800 fake cost) and 4,303 refunds crossing night/day boundaries.</td>
     </tr>
     <tr>
       <td class="left"><b>Shared-Assumption Error (UTC Flips)</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> required a deterministic dedup rule rather than relying on row order. <b>Antigravity</b> and <b>Claude</b> ran initial audits that shared the same tie-break assumption.</td>
+      <td class="left"><b>I</b> required a deterministic dedup rule rather than relying on row order. <b>Antigravity</b> and <b>Claude</b> ran initial audits that shared the same tie-break assumption.</td>
       <td class="left"><b>Error caught:</b> Both initially reported <b>17,469</b> night/day flips because both kept an arbitrary raw-first copy of each duplicate. Deterministic <code>app</code>-first SQL gave <b>17,377</b> deduped all (17,335 non-test; 17,710 raw). IST times were identical either way. <i>Lesson: two checks — even two AIs — can agree and still share an unstated assumption.</i></td>
     </tr>
     <tr>
       <td class="left"><b>Strategy Draft (M6)</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> rejected the unrequested Mumbai cut and chose the phased 4/4/2/2 plan and stop rule. <b>Antigravity</b> drafted the first option; <b>Claude</b> flagged 3 flaws.</td>
+      <td class="left"><b>I</b> rejected the unrequested Mumbai cut and chose the phased 4/4/2/2 plan and stop rule. <b>Antigravity</b> drafted the first option; <b>Claude</b> flagged 3 flaws.</td>
       <td class="left"><b>Errors caught:</b> Earlier draft (1) included an unrequested Mumbai 4→3 cut in a +₹2.76L total (actual 4/4/2/2 projection = <b>+₹1.47L</b>); (2) implied variable margin turned positive only after restoring ₹25 (it is already positive today); and (3) skipped a 2-week fee-only baseline before cutting stores.</td>
     </tr>
     <tr>
       <td class="left"><b>Wording &amp; Repo Audit</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> reviewed wording, screenshots, and live-link behaviour, holding merges until fixes passed. <b>Claude</b> audited the memo and fresh clone; <b>Antigravity</b> applied fixes.</td>
+      <td class="left"><b>I</b> reviewed wording, screenshots, and live-link behaviour, holding merges until fixes passed. <b>Claude</b> audited the memo and fresh clone; <b>Antigravity</b> applied fixes.</td>
       <td class="left">Revised “ending the free-delivery fee” → <i>“End free night delivery and restore the ₹25 fee”</i>, and “vanishing completely to 0%” → <i>“no measurable lift in week 8 (95% CI: −7.1% to +7.5%)”</i>. Added README raw-data step, pinned package versions, and replaced deprecated <code>use_container_width</code>.</td>
     </tr>
     <tr>
       <td class="left"><b>Tests &amp; Guardrails</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> enforced branch isolation (<code>ui-polish</code> / <code>ui-v2-polish</code>), public Git hygiene, and code-level verification. <b>Antigravity</b> built DuckDB SQL, Parquet export, Streamlit UI, and <code>pytest</code> checks.</td>
+      <td class="left"><b>I</b> enforced branch isolation (<code>ui-polish</code> / <code>ui-v2-polish</code>), public Git hygiene, and code-level verification. <b>Antigravity</b> built DuckDB SQL, Parquet export, Streamlit UI, and <code>pytest</code> checks.</td>
       <td class="left">Automated tests caught DuckDB exporting <code>DECIMAL</code> columns into pandas (fixed with explicit <code>DOUBLE</code> casts) and confirmed zero runtime dependency on <code>data/raw/</code> or <code>.duckdb</code>.</td>
     </tr>
     <tr>
       <td class="left"><b>Report vs Simulator Audit</b></td>
-      <td class="left"><b>Mohd Amaan Arif</b> checked the deployed Streamlit app and downloaded PDFs directly in the browser. <b>Claude</b> compared Report §3.3 against Simulator screenshots; <b>Antigravity</b> fixed the SQL and added a test.</td>
+      <td class="left"><b>I</b> checked the deployed Streamlit app and downloaded PDFs directly in the browser. <b>Claude</b> compared Report §3.3 against Simulator screenshots; <b>Antigravity</b> fixed the SQL and added a test.</td>
       <td class="left"><b>Error caught:</b> Report section 3.3 mistakenly showed <b>2-store</b> break-even retention beside <b>4-store</b> results for Bengaluru and Mumbai (e.g., Mumbai printed 50.6% instead of <b>101.2%</b>). Fixed to compute retention at the planned store count (4 BLR / 4 MUM / 2 GUR / 2 HYD) and stated that Mumbai does not break even in this projection.</td>
     </tr>
   </tbody>
