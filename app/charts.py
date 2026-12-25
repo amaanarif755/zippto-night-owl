@@ -718,3 +718,147 @@ def make_weekly_trend_charts(
         t_m = f"Day earns at least {format_inr_indian(float(ds['cm_post_store'].min()), 2, plus=True)} every week"
     c_m = "Weekly margin per order after fixed night store share; red dashed line marks ₹0 break-even."
     return (fig_o, t_o, c_o), (fig_m, t_m, c_m)
+
+
+def make_forecast_model_backtest_chart(bt_df: pd.DataFrame, height: int = 230) -> tuple[go.Figure, str, str]:
+    """Horizontal MAE bar chart comparing the 3 rolling-backtest forecasting models."""
+    d = bt_df.sort_values("mae", ascending=False).copy()
+    colors = [C_GAIN if bool(w) else C_NEUTRAL for w in d["is_winner"]]
+    labels = [
+        f"{float(r.mae):.2f} ord/day ({float(r.mape_pct):.1f}% MAPE){' ★ Winner' if r.is_winner else ''}"
+        for r in d.itertuples()
+    ]
+    fig = go.Figure(
+        go.Bar(
+            x=d["mae"],
+            y=d["model_label"],
+            orientation="h",
+            marker=dict(color=colors),
+            text=labels,
+            textposition="outside",
+            textfont=dict(size=12, color=C_TEXT),
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>MAE: %{x:.3f} ord/day<extra></extra>",
+        )
+    )
+    apply_chart_theme(fig, x_title="Rolling backtest MAE (orders/city-day, lower is better)", height=height, show_legend=False)
+    fig.update_xaxes(range=[0, float(d["mae"].max()) * 1.55], showgrid=True, gridcolor=C_GRID)
+    fig.update_yaxes(showgrid=False)
+    win = bt_df[bt_df["is_winner"]].iloc[0]
+    title = f"Winner by rolling backtest: {win['model_label']} ({float(win['mae']):.2f} ord/day MAE)"
+    caption = "Expanding-window backtest across weeks 13–16 (112 city-day forecasts per model, never random splits). Green bar marks the lowest-error model."
+    return fig, title, caption
+
+
+def make_forecast_trajectory_chart(
+    fc_df: pd.DataFrame,
+    store_nights_df: pd.DataFrame,
+    b4b_sum: dict,
+    city_choice: str = "All 4 cities",
+    height: int = 310,
+) -> tuple[go.Figure, str, str]:
+    """Daily night orders: last 4 historical weeks + 4-week forecast with 90% PI & BE line."""
+    sn = store_nights_df.copy()
+    sn["date"] = pd.to_datetime(sn["night_date_ist"])
+    fc = fc_df.copy()
+    fc["date"] = pd.to_datetime(fc["date"])
+
+    if city_choice == "All 4 cities":
+        hist = sn.groupby("date", as_index=False)["delivered_night_orders"].sum().sort_values("date").tail(28)
+        f = fc.groupby("date", as_index=False)[["today_pred", "today_lo90", "today_hi90", "fee25_pred"]].sum().sort_values("date")
+        # Approximate pooled 90% PI band from summary total residual std
+        sig = float(b4b_sum["overall_total_resid_std"])
+        f["today_lo90"] = np.clip(f["today_pred"] - 1.64485 * sig, 0.0, None)
+        f["today_hi90"] = f["today_pred"] + 1.64485 * sig
+        # Sum of 4-store break-even across cities (primary fee mix) & planned-store BE (₹25 fee)
+        be_line_today = sum(float(c["be_ord_per_sn_today"]) * 4.0 for c in b4b_sum["city_summary"])
+        be_line_plan = sum(float(c["be_ord_per_sn_fee25"]) * int(c["planned_stores"]) for c in b4b_sum["city_summary"])
+        be_lbl_today = f"4-store BE (today mix): {be_line_today:.0f}/d"
+        be_lbl_plan = f"Plan BE (4/4/2/2, ₹25): {be_line_plan:.0f}/d"
+        avg_fc_t = float(f["today_pred"].mean())
+        avg_fc_25 = float(f["fee25_pred"].mean())
+    else:
+        hist = sn[sn["city"] == city_choice].groupby("date", as_index=False)["delivered_night_orders"].sum().sort_values("date").tail(28)
+        f = fc[fc["city"] == city_choice].sort_values("date").copy()
+        cs = [c for c in b4b_sum["city_summary"] if c["city"] == city_choice][0]
+        be_line_today = float(cs["be_ord_per_sn_today"]) * 4.0
+        be_line_plan = float(cs["be_ord_per_sn_fee25"]) * int(cs["planned_stores"])
+        be_lbl_today = f"4-store BE (today): {be_line_today:.0f}/d"
+        be_lbl_plan = f"{cs['planned_stores']}-store BE (₹25): {be_line_plan:.0f}/d"
+        avg_fc_t = float(f["today_pred"].mean())
+        avg_fc_25 = float(f["fee25_pred"].mean())
+
+    fig = go.Figure()
+    # Shaded 90% PI for today fee mix
+    fig.add_trace(
+        go.Scatter(
+            x=pd.concat([f["date"], f["date"].iloc[::-1]]),
+            y=pd.concat([f["today_hi90"], f["today_lo90"].iloc[::-1]]),
+            fill="toself",
+            fillcolor="rgba(55, 48, 163, 0.12)",
+            line=dict(color="rgba(0,0,0,0)"),
+            name="90% range (today mix)",
+            hoverinfo="skip",
+        )
+    )
+    # Actual history (W13-W16)
+    fig.add_trace(
+        go.Scatter(
+            x=hist["date"],
+            y=hist["delivered_night_orders"],
+            mode="lines+markers",
+            name="Actual (W13–W16)",
+            line=dict(color=C_TEXT, width=2.0),
+            marker=dict(size=4.5, color=C_TEXT),
+            hovertemplate="%{x|%d %b}: <b>%{y:.0f}</b> orders<extra>Actual</extra>",
+        )
+    )
+    # Forecast: today's fee mix
+    fig.add_trace(
+        go.Scatter(
+            x=f["date"],
+            y=f["today_pred"],
+            mode="lines",
+            name="Forecast: today fee mix",
+            line=dict(color=C_NIGHT, width=2.3, dash="dash"),
+            hovertemplate="%{x|%d %b}: <b>%{y:.1f}</b> orders<extra>Today mix</extra>",
+        )
+    )
+    # Forecast: ₹25 fee restored (PROJECTION)
+    fig.add_trace(
+        go.Scatter(
+            x=f["date"],
+            y=f["fee25_pred"],
+            mode="lines",
+            name="Forecast: ₹25 fee restored",
+            line=dict(color=C_GAIN, width=2.5),
+            hovertemplate="%{x|%d %b}: <b>%{y:.1f}</b> orders<extra>₹25 restored</extra>",
+        )
+    )
+    # Break-even reference lines
+    fig.add_hline(
+        y=be_line_today, line_dash="dot", line_color=C_LOSS, line_width=1.4,
+        annotation_text=be_lbl_today, annotation_position="top left",
+        annotation_font=dict(size=12, color=C_LOSS),
+    )
+    fig.add_hline(
+        y=be_line_plan, line_dash="dashdot", line_color=C_GAIN, line_width=1.2,
+        annotation_text=be_lbl_plan, annotation_position="bottom left",
+        annotation_font=dict(size=12, color=C_GAIN),
+    )
+    # Vertical launch boundary for forecast window
+    fig.add_vline(x="2026-11-22 12:00:00", line_dash="dot", line_color=C_NEUTRAL, line_width=1.1)
+
+    apply_chart_theme(fig, y_title="Night orders / day", x_title="Date (IST)", height=height, show_legend=True)
+    y_max = max(float(hist["delivered_night_orders"].max()), float(f["today_hi90"].max()), be_line_today) * 1.12
+    fig.update_yaxes(range=[0, y_max])
+    fig.update_xaxes(tickformat="%d %b")
+
+    title = (
+        f"{city_choice}: {avg_fc_t:,.0f}/night (today mix) vs {avg_fc_25:,.0f}/night (₹25 fee) [PROJECTION]"
+    )
+    caption = (
+        "Solid black line shows actual W13–W16 orders; shaded purple band is the empirical 90% range from rolling backtest errors. "
+        "₹25 fee curve scales proportionally from each city's control arm."
+    )
+    return fig, title, caption
