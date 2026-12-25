@@ -930,17 +930,16 @@ with tab_experiment:
     fig_ex, t_ex, c_ex = make_weekly_lift_chart(wk_df, height=300)
     render_chart(fig_ex, t_ex, c_ex, key="exp_weekly_lift")
     phases = m4_sum["novelty_phases"]
-    st.markdown(
-        "<div class='scen-strip'>"
-        + "".join(
+    phase_cards = []
+    for ph in phases:
+        lp = float(ph["lift_pct"])
+        lp_txt = f"{lp:+.2f}%" if abs(lp) < 0.1 else f"{lp:+.1f}%"
+        phase_cards.append(
             f"<div class='scen-item'><div class='scen-lbl'>{ph['weeks']}</div>"
-            f"<div class='scen-val'>{ph['lift_pct']:+.1f}% lift "
+            f"<div class='scen-val'>{lp_txt} lift "
             f"<span class='muted-note'>(p = {fmt_p(ph['p_value'])})</span></div></div>"
-            for ph in phases
         )
-        + "</div>",
-        unsafe_allow_html=True,
-    )
+    st.markdown("<div class='scen-strip'>" + "".join(phase_cards) + "</div>", unsafe_allow_html=True)
 
     # Formatted plain-English core effects table + full stats in expander
     st.markdown("<div class='sub-head'>Core results across all 42,000 assigned users</div>", unsafe_allow_html=True)
@@ -1123,11 +1122,12 @@ with tab_simulator:
         "</div>",
         unsafe_allow_html=True,
     )
-    # Hidden/compact screen-reader & AppTest metric mirror kept minimal inside 3 summary columns
-    s_m1, s_m2, s_m3 = st.columns(3)
-    s_m1.metric("Total 8-week result (PROJECTION)", format_inr_compact(tot, plus=True), border=True)
-    s_m2.metric("Active night stores", f"{sum(st_map.values())} of 16", border=True, help="Total night-enabled stores kept open across the 4 cities.")
+    n_be_cities = int((sim_df["net_result_8wk"] >= 0).sum())
+    s_m1, s_m2, s_m3, s_m4 = st.columns(4)
+    s_m1.metric("Active night stores", f"{sum(st_map.values())} of 16", border=True, help="Total night-enabled stores kept open across the 4 cities.")
+    s_m2.metric("Expected orders (8 wk)", f"{int(round(float(sim_df['retained_orders'].sum()))):,}", border=True, help="Projected delivered night orders after applying the retention sliders.")
     s_m3.metric("Fixed store cost (8 wk)", format_inr_compact(float(sim_df["fixed_store_cost"].sum())), border=True, help="₹2,300 × 56 nights × active stores.")
+    s_m4.metric("Cities breaking even", f"{n_be_cities} of 4", border=True, help="Cities with projected 8-week night result ≥ ₹0.")
 
     # 2. One-click Preset buttons
     st.caption("Quick scenarios:")
@@ -1254,7 +1254,12 @@ with tab_data:
         "Rows after": cl["rows_after"].map(lambda v: f"{int(v):,}"),
         "Fix and detail": cl["notes"],
     })
-    st.dataframe(cl_show, hide_index=True, width="stretch")
+    st.dataframe(
+        cl_show,
+        hide_index=True,
+        width="stretch",
+        column_config={"Fix and detail": st.column_config.TextColumn(width="large")},
+    )
     st.markdown(
         "- **City spellings:** 102,359 raw rows standardized from 13 spellings to 4 canonical cities.\n"
         "- **Blank delivered minutes:** 18,921 raw blanks are all cancelled (8,793) or refunded (10,128) rows; zero delivered rows are blank.\n"
