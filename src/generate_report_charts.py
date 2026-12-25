@@ -240,9 +240,52 @@ def fig4_projection_scenarios():
     plt.close(fig)
 
 
+def fig5_forecast_4b():
+    import json
+    b4b = json.loads((PROC / "bonus_4b_summary.json").read_text(encoding="utf-8"))
+    fc = pd.read_csv(PROC / "bonus_4b_forecast.csv")
+    sn = pd.read_parquet(PROC / "dashboard_store_nights.parquet")
+    sn["date"] = pd.to_datetime(sn["night_date_ist"])
+    fc["date"] = pd.to_datetime(fc["date"])
+
+    hist = sn.groupby("date", as_index=False)["delivered_night_orders"].sum().sort_values("date").tail(28)
+    f = fc.groupby("date", as_index=False)[["today_pred", "fee25_pred"]].sum().sort_values("date")
+    sig = float(b4b["overall_total_resid_std"])
+    lo90 = np.clip(f["today_pred"].to_numpy() - 1.64485 * sig, 0.0, None)
+    hi90 = f["today_pred"].to_numpy() + 1.64485 * sig
+    be_today = sum(float(c["be_ord_per_sn_today"]) * 4.0 for c in b4b["city_summary"])
+    be_plan = sum(float(c["be_ord_per_sn_fee25"]) * int(c["planned_stores"]) for c in b4b["city_summary"])
+
+    fig, ax = plt.subplots(figsize=(8.6, 3.05))
+    ax.fill_between(f["date"], lo90, hi90, color="#3730A3", alpha=0.13, label="90% range (today mix)")
+    ax.plot(hist["date"], hist["delivered_night_orders"], color=NAVY, linewidth=1.7, marker="o", markersize=2.8, label="Actual (W13–W16)")
+    ax.plot(f["date"], f["today_pred"], color="#3730A3", linewidth=1.9, linestyle="--", label="Forecast: today fee mix")
+    ax.plot(f["date"], f["fee25_pred"], color=PROFIT, linewidth=2.0, label="Forecast: ₹25 fee restored (PROJ.)")
+    ax.axhline(be_today, color=LOSS, linestyle=":", linewidth=1.2, label=f"4-st BE (today mix): {be_today:.0f}/d")
+    ax.axhline(be_plan, color=PROFIT, linestyle="-.", linewidth=1.1, label=f"4/4/2/2 plan BE (₹25): {be_plan:.0f}/d")
+    ax.axvline(pd.Timestamp("2026-11-22 12:00:00"), color=SLATE, linestyle=":", linewidth=1.0)
+    ax.set_ylabel("Night Orders / Day")
+    ax.set_ylim(0, max(float(hist["delivered_night_orders"].max()), float(hi90.max()), be_today) * 1.16)
+    ax.grid(axis="y", color=GRID, linestyle="--", linewidth=0.6)
+    ax.set_axisbelow(True)
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.02), frameon=False, fontsize=7.0)
+    fig.autofmt_xdate(rotation=0, ha="center")
+    fig.suptitle(
+        f"Figure 5. Bonus 4B: 4-Week Night Demand Forecast — Winner: {b4b['winner_label']} (23 Nov – 20 Dec 2026)",
+        fontsize=9.5, fontweight="bold", color=NAVY, y=1.03,
+    )
+    fig.tight_layout()
+    fig.savefig(ASSETS / "fig5_forecast_4b.png", dpi=260, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig1_margin_waterfall()
     fig2_city_breakeven()
     fig3_novelty_decay()
     fig4_projection_scenarios()
-    print("Generated 4 charts in", ASSETS)
+    if (PROC / "bonus_4b_summary.json").exists():
+        fig5_forecast_4b()
+        print("Generated 5 charts in", ASSETS)
+    else:
+        print("Generated 4 charts in", ASSETS)

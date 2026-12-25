@@ -540,12 +540,52 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
 </div>
 
 
+
+<div style="break-before:page;page-break-before:always;">
+<h2>9. Bonus 4B &amp; 4C: 4-Week Night Demand Forecast &amp; Safe &ldquo;Ask the Data&rdquo; Chat</h2>
+
+<h3>9.1 Bonus 4B — 4-Week Night Demand Forecast (23 Nov – 20 Dec 2026) <span class="proj-tag">PROJECTION</span></h3>
+<p style="font-size:7.6pt;margin:2px 0 4px 0;">
+  Three simple models were compared using <b>expanding-window rolling-origin backtests</b> (4 folds: W13–W16, 7-day horizon = 112 out-of-sample city-day forecasts per model; never random splits). Strictly by lowest pooled MAE, the simplest rolling average won: <b>4-week weekday average</b> (MAE <b>9.951</b> ord/city-day, MAPE <b>8.23%</b>, empirical 90% PI coverage <b>85.7%</b>).
+</p>
+
+<img src="assets/fig5_forecast_4b.png" class="chart-img" style="max-height:195px;object-fit:contain;" alt="Figure 5: Bonus 4B 4-week night demand forecast">
+
+<table>
+  <thead><tr><th class="left">Model</th><th>City-Days</th><th>MAE (ord/d)</th><th>RMSE</th><th>MAPE (%)</th><th>Bias</th><th class="left">Selected</th></tr></thead>
+  <tbody>
+    <tr><td class='left'>4-week weekday average</td><td>112</td><td><b>9.951</b></td><td>12.507</td><td>8.23%</td><td>-3.18</td><td class='left'><b>Winner (lowest MAE)</b></td></tr><tr><td class='left'>Linear trend + weekday</td><td>112</td><td><b>10.350</b></td><td>13.245</td><td>8.22%</td><td>+4.22</td><td class='left'>—</td></tr><tr><td class='left'>Seasonal naive (last week)</td><td>112</td><td><b>11.464</b></td><td>14.591</td><td>9.26%</td><td>-0.20</td><td class='left'>—</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th class="left">City</th><th>Hist Avg/Day</th><th>28d Forecast (Today)</th><th>28d Forecast (₹25)</th><th>Plan Stores</th><th>Ord/SN (₹25)</th><th>BE (₹25)</th><th>Gap</th><th>MAE</th></tr></thead>
+  <tbody>
+    <tr><td class='left'><b>Bengaluru</b></td><td>179.8</td><td>4,844</td><td>4,595</td><td>4</td><td>41.0</td><td>37.2</td><td class='pos'>+3.8</td><td>12.06</td></tr><tr><td class='left'><b>Mumbai</b></td><td>160.2</td><td>4,418</td><td>4,048</td><td>4</td><td>36.1</td><td>37.1</td><td class='neg'>-1.0</td><td>12.69</td></tr><tr><td class='left'><b>Gurugram</b></td><td>93.5</td><td>2,567</td><td>2,316</td><td>2</td><td>41.4</td><td>37.7</td><td class='pos'>+3.7</td><td>7.36</td></tr><tr><td class='left'><b>Hyderabad</b></td><td>90.4</td><td>2,451</td><td>2,329</td><td>2</td><td>41.6</td><td>36.4</td><td class='pos'>+5.2</td><td>7.70</td></tr>
+    <tr class="total-row"><td class="left">All 4 cities</td><td>524.0</td><td>14,280</td><td>13,288</td><td>12</td><td>—</td><td>—</td><td>—</td><td>9.95</td></tr>
+  </tbody>
+</table>
+<p style="font-size:7.2pt;color:#475569;margin:2px 0 6px 0;"><b>Forecast limits:</b> Only 8 weeks (56 nights) of post-launch history — thin base for multi-week forecasting. Free-delivery novelty faded from +36.6% (W1) to −0.03% (W8), so flat/naive models may misread post-novelty demand. No holiday, weather, or promo-calendar features (late Nov / Dec seasonality is unmodelled). ₹25 fee-restored scenario scales proportionally from each city&#x27;s control arm (PROJECTION, not guaranteed retention). Note: Mumbai sits 1.0 order/store-night below control-arm break-even at 4 stores, echoing the Simulator finding.</p>
+
+<h3>9.2 Bonus 4C — Safe &ldquo;Ask the Data&rdquo; Chat (Allowlisted Router + Optional BYO API Key)</h3>
+<p style="font-size:7.6pt;margin:2px 0 3px 0;">
+  Built inside <b>Answers and data → Ask the data (4C)</b> (<code>app/ask_data.py</code>) with zero DuckDB access, zero <code>eval/exec</code>, and zero LLM-generated SQL or Python code:
+</p>
+<ul style="font-size:7.5pt;margin:2px 0 4px 16px;">
+  <li><b>Strict JSON allowlist:</b> Whether handled offline or by an optional LLM, every request maps strictly to 13 safe intents (orders, net GMV, AOV, margin/order, repeat rate, on-time %, refund rate, store-night BE, experiment lift, week 8 novelty, Bonus 4A, Bonus 4B, 4/4/2/2 plan) and validated filters calling <code>app/metrics.py</code> directly.</li>
+  <li><b>Bring Your Own API Key (no exposed secrets):</b> Judges can optionally paste their own Gemini (<code>gemini-2.5-flash</code>) or OpenAI (<code>gpt-4o-mini</code>) key into a masked session-only input (never logged, saved to disk, or committed; cleared on refresh or <i>Clear key</i>; capped at 15 LLM calls/session).</li>
+  <li><b>100% offline-capable &amp; transparent:</b> Eight preset buttons and a deterministic local router work with zero API key. Under every answer, the UI displays the exact <b>Metric</b>, <b>Filters</b>, <b>Source</b>, and <b>Mode</b>. Out-of-scope prompts (weather, competitor financials, SQL injection, code generation) are plainly refused.</li>
+  <li><b>Verified by automated tests (<code>tests/test_bonus_4b_4c.py</code>):</b> Tested 10 representative questions (8 in-scope + 2 out-of-scope refusals), allowlist validation, API-key redaction, AST safety (zero <code>duckdb</code>/<code>eval</code>/<code>exec</code>), and Streamlit AppTest rendering with zero exceptions.</li>
+</ul>
+</div>
+
+
 <h2>Appendix — Reproducibility &amp; Links</h2>
 <ul>
   <li><b>Public GitHub Repository:</b> <a href="https://github.com/amaanarif755/zippto-night-owl">https://github.com/amaanarif755/zippto-night-owl</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>
   <li><b>Live Dashboard:</b> <a href="https://zippto-night-owl-amaan.streamlit.app/">https://zippto-night-owl-amaan.streamlit.app/</a> (runs on committed <code>data/processed/</code> files; if asleep after 12 hours idle, click <i>“Yes, get this app back up!”</i>).</li>
   <li><b>Pinned Dependencies:</b> <code>duckdb==2.0.1</code>, <code>pandas==3.1.2</code>, <code>numpy==2.5.5</code>, <code>scipy==1.18.1</code>, <code>streamlit==1.69.0</code>, <code>plotly==7.2.0</code>, <code>pyarrow==26.0.1</code>, <code>pytest>=8.0.0</code>.</li>
-  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
+  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python analysis/bonus_4b_forecast.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
 </ul>
 <div class="footer-line">
   <span>Zippto Night Owl — Round 2 Data Analyst (Gen AI) Build</span>

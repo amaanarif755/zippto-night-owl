@@ -247,9 +247,11 @@ def load_all_facts() -> dict:
     m4_sla = pd.read_csv(PROC / "m4_sla_diagnostics.csv")
     b4a_path = PROC / "bonus_4a_spillover.json"
     bonus_4a = json.loads(b4a_path.read_text(encoding="utf-8")) if b4a_path.exists() else None
+    b4b_path = PROC / "bonus_4b_summary.json"
+    bonus_4b = json.loads(b4b_path.read_text(encoding="utf-8")) if b4b_path.exists() else None
 
     return {
-        "hb": hb, "cb": cb, "tb": tb, "proj": proj, "dq": dq, "bonus_4a": bonus_4a,
+        "hb": hb, "cb": cb, "tb": tb, "proj": proj, "dq": dq, "bonus_4a": bonus_4a, "bonus_4b": bonus_4b,
         "rep": rep, "rep_all": rep_all, "store_rng": store_rng,
         "ot_band": ot_band, "ref_band": ref_band, "q2_df": q2_df,
         "q3_share": q3_share, "m3": m3, "m4_sum": m4_sum,
@@ -973,12 +975,52 @@ def build_all() -> None:
 </div>
 """)(f["bonus_4a"])}
 
+{"" if not f.get("bonus_4b") else (lambda b4: f"""
+<div style="break-before:page;page-break-before:always;">
+<h2>9. Bonus 4B &amp; 4C: 4-Week Night Demand Forecast &amp; Safe &ldquo;Ask the Data&rdquo; Chat</h2>
+
+<h3>9.1 Bonus 4B — 4-Week Night Demand Forecast (23 Nov – 20 Dec 2026) <span class="proj-tag">PROJECTION</span></h3>
+<p style="font-size:7.6pt;margin:2px 0 4px 0;">
+  Three simple models were compared using <b>expanding-window rolling-origin backtests</b> (4 folds: W13–W16, 7-day horizon = 112 out-of-sample city-day forecasts per model; never random splits). Strictly by lowest pooled MAE, the simplest rolling average won: <b>{esc(b4['winner_label'])}</b> (MAE <b>{float(b4['model_comparison'][0]['mae']):.3f}</b> ord/city-day, MAPE <b>{float(b4['model_comparison'][0]['mape_pct']):.2f}%</b>, empirical 90% PI coverage <b>{b4['overall_backtest_90_cov_pct']:.1f}%</b>).
+</p>
+
+<img src="assets/fig5_forecast_4b.png" class="chart-img" style="max-height:195px;object-fit:contain;" alt="Figure 5: Bonus 4B 4-week night demand forecast">
+
+<table>
+  <thead><tr><th class="left">Model</th><th>City-Days</th><th>MAE (ord/d)</th><th>RMSE</th><th>MAPE (%)</th><th>Bias</th><th class="left">Selected</th></tr></thead>
+  <tbody>
+    {"".join(f"<tr><td class='left'>{esc(r['model_label'])}</td><td>{int(r['n_city_days'])}</td><td><b>{float(r['mae']):.3f}</b></td><td>{float(r['rmse']):.3f}</td><td>{float(r['mape_pct']):.2f}%</td><td>{float(r['bias']):+.2f}</td><td class='left'>{'<b>Winner (lowest MAE)</b>' if r['is_winner'] else '—'}</td></tr>" for r in b4['model_comparison'])}
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th class="left">City</th><th>Hist Avg/Day</th><th>28d Forecast (Today)</th><th>28d Forecast (₹25)</th><th>Plan Stores</th><th>Ord/SN (₹25)</th><th>BE (₹25)</th><th>Gap</th><th>MAE</th></tr></thead>
+  <tbody>
+    {"".join(f"<tr><td class='left'><b>{esc(c['city'])}</b></td><td>{float(c['hist_avg_daily']):.1f}</td><td>{float(c['today_total_28d']):,.0f}</td><td>{float(c['fee25_total_28d']):,.0f}</td><td>{int(c['planned_stores'])}</td><td>{float(c['fee25_ord_per_sn_plan']):.1f}</td><td>{float(c['be_ord_per_sn_fee25']):.1f}</td><td class='{'pos' if c['gap_vs_be_plan']>=0 else 'neg'}'>{float(c['gap_vs_be_plan']):+.1f}</td><td>{float(c['winner_mae']):.2f}</td></tr>" for c in b4['city_summary'])}
+    <tr class="total-row"><td class="left">All 4 cities</td><td>{float(b4['totals']['hist_avg_daily']):.1f}</td><td>{float(b4['totals']['today_total_28d']):,.0f}</td><td>{float(b4['totals']['fee25_total_28d']):,.0f}</td><td>12</td><td>—</td><td>—</td><td>—</td><td>{float(b4['model_comparison'][0]['mae']):.2f}</td></tr>
+  </tbody>
+</table>
+<p style="font-size:7.2pt;color:#475569;margin:2px 0 6px 0;"><b>Forecast limits:</b> {" ".join(esc(x) for x in b4['limitations'])} Note: Mumbai sits 1.0 order/store-night below control-arm break-even at 4 stores, echoing the Simulator finding.</p>
+
+<h3>9.2 Bonus 4C — Safe &ldquo;Ask the Data&rdquo; Chat (Allowlisted Router + Optional BYO API Key)</h3>
+<p style="font-size:7.6pt;margin:2px 0 3px 0;">
+  Built inside <b>Answers and data → Ask the data (4C)</b> (<code>app/ask_data.py</code>) with zero DuckDB access, zero <code>eval/exec</code>, and zero LLM-generated SQL or Python code:
+</p>
+<ul style="font-size:7.5pt;margin:2px 0 4px 16px;">
+  <li><b>Strict JSON allowlist:</b> Whether handled offline or by an optional LLM, every request maps strictly to 13 safe intents (orders, net GMV, AOV, margin/order, repeat rate, on-time %, refund rate, store-night BE, experiment lift, week 8 novelty, Bonus 4A, Bonus 4B, 4/4/2/2 plan) and validated filters calling <code>app/metrics.py</code> directly.</li>
+  <li><b>Bring Your Own API Key (no exposed secrets):</b> Judges can optionally paste their own Gemini (<code>gemini-2.5-flash</code>) or OpenAI (<code>gpt-4o-mini</code>) key into a masked session-only input (never logged, saved to disk, or committed; cleared on refresh or <i>Clear key</i>; capped at 15 LLM calls/session).</li>
+  <li><b>100% offline-capable &amp; transparent:</b> Eight preset buttons and a deterministic local router work with zero API key. Under every answer, the UI displays the exact <b>Metric</b>, <b>Filters</b>, <b>Source</b>, and <b>Mode</b>. Out-of-scope prompts (weather, competitor financials, SQL injection, code generation) are plainly refused.</li>
+  <li><b>Verified by automated tests (<code>tests/test_bonus_4b_4c.py</code>):</b> Tested 10 representative questions (8 in-scope + 2 out-of-scope refusals), allowlist validation, API-key redaction, AST safety (zero <code>duckdb</code>/<code>eval</code>/<code>exec</code>), and Streamlit AppTest rendering with zero exceptions.</li>
+</ul>
+</div>
+""")(f["bonus_4b"])}
+
 <h2>Appendix — Reproducibility &amp; Links</h2>
 <ul>
   <li><b>Public GitHub Repository:</b> <a href="{REPO_URL}">{REPO_URL}</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>
   <li><b>Live Dashboard:</b> <a href="{LIVE_URL}">{LIVE_URL}</a> (runs on committed <code>data/processed/</code> files; if asleep after 12 hours idle, click <i>“Yes, get this app back up!”</i>).</li>
   <li><b>Pinned Dependencies:</b> <code>duckdb==2.0.1</code>, <code>pandas==3.1.2</code>, <code>numpy==2.5.5</code>, <code>scipy==1.18.1</code>, <code>streamlit==1.69.0</code>, <code>plotly==7.2.0</code>, <code>pyarrow==26.0.1</code>, <code>pytest>=8.0.0</code>.</li>
-  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
+  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python analysis/bonus_4b_forecast.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
 </ul>
 <div class="footer-line">
   <span>Zippto Night Owl — Round 2 Data Analyst (Gen AI) Build</span>
@@ -1050,6 +1092,16 @@ def build_all() -> None:
             f"- **Exact-stratum matched DiD (observational, not causal):** {u4['night_users_matched']:,} night users vs {u4['non_night_users_matched']:,} non-night users across {u4['strata_matched']}/{u4['total_strata_city_x_pre_day']} exact (city, pre-launch day orders) strata; pre = {m4['pre_day_mean_both']:.4f}, post = {m4['post_day_mean_night_users']:.4f} vs {m4['post_day_mean_non_night_users']:.4f}, DiD = **{m4['did_estimate']:+.4f}** (95% CI [{m4['ci_low']:+.4f}, {m4['ci_high']:+.4f}], p = {fmt_p(m4['p_value'])}).",
             f"- **Pre-trend check (W5–W8 − W1–W4):** {m4['pre_trend_check']['diff']:+.4f} (p = {fmt_p(m4['pre_trend_check']['p_value'])}).",
             f"- **Caveat:** {b['caveat']}",
+            "",
+        ])
+    if f.get("bonus_4b"):
+        b4 = f["bonus_4b"]
+        w_r = b4["model_comparison"][0]
+        md_lines.extend([
+            "## 9. Bonus 4B & 4C: 4-Week Forecast & Safe Ask-the-Data Chat",
+            f"- **Bonus 4B winner (rolling backtest MAE, 4 folds W13–W16):** **{b4['winner_label']}** (MAE {float(w_r['mae']):.3f}, MAPE {float(w_r['mape_pct']):.2f}%, 90% PI coverage {b4['overall_backtest_90_cov_pct']:.1f}%).",
+            f"- **28-night forecast (23 Nov – 20 Dec 2026, PROJECTION):** **{float(b4['totals']['today_total_28d']):,.0f}** orders (today mix) vs **{float(b4['totals']['fee25_total_28d']):,.0f}** orders (₹25 fee restored, {b4['totals']['fee25_vs_today_pct']:+.2f}%).",
+            "- **Bonus 4C:** Safe allowlisted intent router (`app/ask_data.py`) calling `app/metrics.py` directly (zero LLM-written SQL/code), optional session-only BYO Gemini/OpenAI API key (never stored, capped at 15 calls/session), 8 offline presets, plain out-of-scope refusal, and 10 tested queries.",
             "",
         ])
     (REPORT_DIR / "full_report.md").write_text("\n".join(md_lines), encoding="utf-8")

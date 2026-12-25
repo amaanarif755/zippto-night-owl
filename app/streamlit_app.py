@@ -1238,7 +1238,7 @@ with tab_simulator:
             required=True,
             key="fc_city_sel",
         )
-        fig_tr, t_tr, c_tr = make_forecast_trajectory_chart(refs["bonus_4b_fc"], store_nights_df, b4b, fc_city, height=320)
+        fig_tr, t_tr, c_tr = make_forecast_trajectory_chart(refs["bonus_4b_fc"], store_nights_all, b4b, fc_city, height=320)
         render_chart(fig_tr, t_tr, c_tr, key="b4b_traj")
 
         fc_col_l, fc_col_r = st.columns([1.05, 1.25])
@@ -1469,7 +1469,7 @@ with tab_data:
                 intent = parse_intent_local(q_clean)
                 mode_lbl = "Local router (no API key)"
 
-            res = execute_intent(intent, orders_all, store_nights_df, sim_arms_df, refs, mode_label=mode_lbl)
+            res = execute_intent(intent, orders_all, store_nights_all, sim_arms_df, refs, mode_label=mode_lbl)
             st.session_state["ask_history"].append({"question": q_clean, **res})
 
         # 8 instant preset question buttons (2 rows × 4)

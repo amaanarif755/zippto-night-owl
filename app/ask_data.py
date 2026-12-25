@@ -23,7 +23,6 @@ from typing import Any
 import pandas as pd
 
 from app.metrics import (
-    CITIES,
     PROC,
     compute_kpis,
     filter_orders,
@@ -32,6 +31,8 @@ from app.metrics import (
     simulate_night_results,
     store_night_breakeven_df,
 )
+
+CITIES = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
 
 MAX_LLM_REQUESTS_PER_SESSION = 15
 
@@ -451,15 +452,15 @@ def execute_intent(
 
     if metric == "plan_projection":
         plan = {"Bengaluru": 4, "Mumbai": 4, "Gurugram": 2, "Hyderabad": 2}
-        ret = {c: 100.0 for c in CITIES}
-        res_p = simulate_night_results(sim_arms_df, "control", plan, ret, 58.0, "primary")
-        res_22 = simulate_night_results(sim_arms_df, "control", plan, ret, 58.0, "ref22")
-        res_100 = simulate_night_results(sim_arms_df, "control", plan, ret, 58.0, "ref100")
+        ret = {c: 1.0 for c in CITIES}
+        res_p = float(simulate_night_results(sim_arms_df, 25, plan, ret, 58.0, "none")["net_result_8wk"].sum())
+        res_22 = float(simulate_night_results(sim_arms_df, 25, plan, ret, 58.0, "22%")["net_result_8wk"].sum())
+        res_100 = float(simulate_night_results(sim_arms_df, 25, plan, ret, 58.0, "full")["net_result_8wk"].sum())
         ans = (
             f"**[PROJECTION · 4/4/2/2 Plan]** Over 8 weeks with ₹25 fee restored and 2 night stores in Gurugram & Hyderabad "
-            f"(Bengaluru & Mumbai at 4): **{format_inr_compact(res_p['total_result'])}** primary, "
-            f"**{format_inr_compact(res_22['total_result'])}** at 22% refund, and "
-            f"**{format_inr_compact(res_100['total_result'])}** at full refund write-off (vs −₹10.11 lakh today on full refund). "
+            f"(Bengaluru & Mumbai at 4): **{format_inr_compact(res_p, plus=True)}** primary, "
+            f"**{format_inr_compact(res_22, plus=True)}** at 22% refund, and "
+            f"**{format_inr_compact(res_100, plus=True)}** at full refund write-off (vs −₹10.11 lakh today on full refund). "
             "Store consolidation is untested; Mumbai projects −₹0.06 lakh at 4 stores."
         )
         return {"in_scope": True, "answer": ans, "metric": metric, "filters": "fee=₹25 (control) | stores=4/4/2/2 | retained=100% | rider=₹58", "source": "app/metrics.py::simulate_night_results", "mode": mode_label}
@@ -495,11 +496,11 @@ def execute_intent(
 
     k = compute_kpis(fdf, scenario=scen)
     if metric == "orders":
-        ans = f"**{k['orders']:,}** delivered orders ({k['distinct_customers']:,} distinct customers)."
+        ans = f"**{k['orders']:,}** delivered orders ({k['unique_customers']:,} distinct customers)."
     elif metric == "net_gmv":
         ans = f"Net GMV: **{format_inr_compact(k['net_gmv'])}** (gross {format_inr_compact(k['gross_gmv'])}, refund rate {k['refund_rate_pct']:.2f}%)."
     elif metric == "aov":
-        ans = f"Average order value (gross GMV): **{format_inr_indian(k['aov_gross'], 2)}** (avg discount {format_inr_indian(k['avg_discount'], 2)}, avg fee {format_inr_indian(k['avg_fee'], 2)})."
+        ans = f"Average order value (gross GMV): **{format_inr_indian(k['aov_gross'], 2)}** (avg discount {format_inr_indian(k['avg_discount'], 2)}, avg fee {format_inr_indian(k['avg_delivery_fee'], 2)})."
     elif metric == "margin_per_order":
         if band == "all" and len(cities) == 4 and w1 == 9 and w2 == 16 and grp == "all" and scen == "primary":
             ans = (
@@ -520,7 +521,7 @@ def execute_intent(
                 f"total {format_inr_compact(k['total_cm_after_store'])} across {k['orders']:,} orders)."
             )
     elif metric == "repeat_rate":
-        ans = f"Repeat rate (≥2 orders in filtered slice): **{k['repeat_rate_pct']:.2f}%** ({k['repeat_customers']:,} / {k['distinct_customers']:,} customers)."
+        ans = f"Repeat rate (≥2 orders in filtered slice): **{k['repeat_rate_pct']:.2f}%** ({k['repeat_customers']:,} / {k['unique_customers']:,} customers)."
     elif metric == "on_time_pct":
         ans = (
             f"On-time delivery: **{k['on_time_pct']:.2f}%** (avg {k['avg_delivered_min']:.2f} min, "

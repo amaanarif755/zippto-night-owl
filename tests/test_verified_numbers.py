@@ -249,7 +249,7 @@ def test_readme_key_numbers_links_and_mermaid(fresh_con):
         "−₹2.07 lakh",
         "124 / 896",
         "101.2%",
-        "55",
+        "62",
     ]:
         assert expected in readme, f"README missing verified value: {expected}"
 

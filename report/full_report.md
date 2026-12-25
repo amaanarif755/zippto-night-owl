@@ -108,3 +108,8 @@ I directed this project end to end using a two-AI workflow: I set up the repo an
 - **Exact-stratum matched DiD (observational, not causal):** 8,966 night users vs 33,006 non-night users across 81/96 exact (city, pre-launch day orders) strata; pre = 3.4498, post = 3.4369 vs 3.4672, DiD = **-0.0303** (95% CI [-0.0856, +0.0249], p = 0.2821).
 - **Pre-trend check (W5–W8 − W1–W4):** +0.0029 (p = 0.8960).
 - **Caveat:** Customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.
+
+## 9. Bonus 4B & 4C: 4-Week Forecast & Safe Ask-the-Data Chat
+- **Bonus 4B winner (rolling backtest MAE, 4 folds W13–W16):** **4-week weekday average** (MAE 9.951, MAPE 8.23%, 90% PI coverage 85.7%).
+- **28-night forecast (23 Nov – 20 Dec 2026, PROJECTION):** **14,280** orders (today mix) vs **13,288** orders (₹25 fee restored, -6.95%).
+- **Bonus 4C:** Safe allowlisted intent router (`app/ask_data.py`) calling `app/metrics.py` directly (zero LLM-written SQL/code), optional session-only BYO Gemini/OpenAI API key (never stored, capped at 15 calls/session), 8 offline presets, plain out-of-scope refusal, and 10 tested queries.
