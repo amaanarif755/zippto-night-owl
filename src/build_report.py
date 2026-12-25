@@ -910,6 +910,15 @@ def build_all() -> None:
   </tbody>
 </table>
 
+<h3>Author direction, decisions, and live checks</h3>
+<ul>
+  <li><b>Scoped and gated the work:</b> Set up the public GitHub repository and Streamlit Community Cloud deployment, and required a plan-first, one-phase-at-a-time workflow (audit → cleaning → M2/M3 → M4 → dashboard → report → UI polish on branch <code>ui-polish</code> → Bonus 4A), holding merges and pushes until cross-checks passed.</li>
+  <li><b>Approved every analytical definition (D1–D6):</b> Chose to deduplicate by exact <code>order_id</code> (3,702 rows), report raw UTC rows (102,224), attribute <code>-R</code> refunds to the parent order’s IST timestamp, show both 22% and 100% refund sensitivities beside the primary formula, and restrict the post-launch spine to 56 operating nights (896 store-nights, excluding 23 Nov).</li>
+  <li><b>Owned the business decision:</b> Rejected an unrequested Mumbai store cut, required a 2-week fee-only baseline before cutting stores, kept Bengaluru and Mumbai at 4 stores with a 6-week 2-store trial in Gurugram and Hyderabad, and set the negative-margin / 10-point on-time stop rule.</li>
+  <li><b>Checked the live deployment directly:</b> Opened the deployed Streamlit Cloud link and downloaded PDFs in the browser, spotted an older cached report still appearing via the <i>Download full report</i> button after pushing, and re-verified the updated 12-page download after redeployment.</li>
+  <li><b>Controlled scope before deadline:</b> Stopped after Bonus 4A (daytime spillover) instead of adding an unverified chat bonus, kept an honest AI attribution log, and removed the blank hand-check placeholder rather than submitting invented or unfinished text.</li>
+</ul>
+
 <h3>What broke and how it was fixed</h3>
 <table>
   <thead><tr><th class="left">What Went Wrong</th><th class="left">How It Was Found</th><th class="left">Fix</th></tr></thead>
@@ -1013,6 +1022,13 @@ def build_all() -> None:
         "",
         "## 7. AI Judgment Log (M7)",
         "Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.",
+        "",
+        "### Author direction, decisions, and live checks",
+        "- **Scoped and gated the work:** Set up the public GitHub repository and Streamlit Community Cloud deployment, and ran a phase-by-phase workflow (audit -> cleaning -> M2/M3 -> M4 -> dashboard -> report -> `ui-polish` -> Bonus 4A), holding merges and pushes until checks passed.",
+        "- **Approved analytical definitions (D1–D6):** Exact `order_id` dedup (3,702), raw UTC rows (102,224), parent IST timestamp for `-R` refunds, primary + 22% / 100% refund sensitivities, and the 56-night spine (896 store-nights, excluding 23 Nov).",
+        "- **Owned the business decision:** Kept Bengaluru and Mumbai at 4 stores (no Mumbai cut), required a 2-week fee-only baseline before the 6-week 2-store trial in Gurugram and Hyderabad, and set the stop rule.",
+        "- **Checked the live deployment directly:** Opened the live Streamlit Cloud app and downloaded PDFs in the browser, caught an older report still being served after push, and re-verified the updated 12-page download after redeployment.",
+        "- **Controlled scope before deadline:** Stopped after Bonus 4A instead of adding the chat bonus, kept honest AI attribution, and removed the unfinished placeholder box rather than inventing text.",
         "",
         "### What broke and how it was fixed",
         "| What Went Wrong | How It Was Found | Fix |",
