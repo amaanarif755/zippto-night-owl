@@ -86,6 +86,13 @@ LEFT JOIN clean_store_nights sn
 ## 7. AI Judgment Log (M7)
 Built with **Antigravity**, independently cross-checked by **Claude**, and owned/approved by **Mohd Amaan Arif**.
 
+### Author direction, decisions, and live checks
+- **Scoped and gated the work:** Set up the public GitHub repository and Streamlit Community Cloud deployment, and ran a phase-by-phase workflow (audit -> cleaning -> M2/M3 -> M4 -> dashboard -> report -> `ui-polish` -> Bonus 4A), holding merges and pushes until checks passed.
+- **Approved analytical definitions (D1–D6):** Exact `order_id` dedup (3,702), raw UTC rows (102,224), parent IST timestamp for `-R` refunds, primary + 22% / 100% refund sensitivities, and the 56-night spine (896 store-nights, excluding 23 Nov).
+- **Owned the business decision:** Kept Bengaluru and Mumbai at 4 stores (no Mumbai cut), required a 2-week fee-only baseline before the 6-week 2-store trial in Gurugram and Hyderabad, and set the stop rule.
+- **Checked the live deployment directly:** Opened the live Streamlit Cloud app and downloaded PDFs in the browser, caught an older report still being served after push, and re-verified the updated 12-page download after redeployment.
+- **Controlled scope before deadline:** Stopped after Bonus 4A instead of adding the chat bonus, kept honest AI attribution, and removed the unfinished placeholder box rather than inventing text.
+
 ### What broke and how it was fixed
 | What Went Wrong | How It Was Found | Fix |
 |---|---|---|

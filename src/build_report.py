@@ -910,8 +910,8 @@ def build_all() -> None:
   </tbody>
 </table>
 
-<h3>Author direction, decisions, and live checks</h3>
-<ul>
+<h3 style="margin-top:6px;">Author direction, decisions, and live checks</h3>
+<ul style="font-size:7.4pt;line-height:1.28;margin-top:2px;margin-bottom:4px;">
   <li><b>Scoped and gated the work:</b> Set up the public GitHub repository and Streamlit Community Cloud deployment, and required a plan-first, one-phase-at-a-time workflow (audit → cleaning → M2/M3 → M4 → dashboard → report → UI polish on branch <code>ui-polish</code> → Bonus 4A), holding merges and pushes until cross-checks passed.</li>
   <li><b>Approved every analytical definition (D1–D6):</b> Chose to deduplicate by exact <code>order_id</code> (3,702 rows), report raw UTC rows (102,224), attribute <code>-R</code> refunds to the parent order’s IST timestamp, show both 22% and 100% refund sensitivities beside the primary formula, and restrict the post-launch spine to 56 operating nights (896 store-nights, excluding 23 Nov).</li>
   <li><b>Owned the business decision:</b> Rejected an unrequested Mumbai store cut, required a 2-week fee-only baseline before cutting stores, kept Bengaluru and Mumbai at 4 stores with a 6-week 2-store trial in Gurugram and Hyderabad, and set the negative-margin / 10-point on-time stop rule.</li>
