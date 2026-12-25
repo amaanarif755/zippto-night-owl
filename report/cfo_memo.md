@@ -7,7 +7,7 @@
 ## Evidence (Observed Data — No Projections)
 - **(a) Fixed store cost turns positive orders negative.** Each night order covers its rider (₹58.00) and packaging (₹7.00), leaving **+₹48.71** before store cost — positive in all 4 cities today — but that does not pay the **₹70.23** fixed store cost per order (`₹2,300` per store-night), leaving **−₹21.52** per order.
 - **(b) Free night delivery lost money and faded.** Across all 42,000 assigned users, free delivery reduced total contribution **before store cost and refunds** by **₹7.47 per user** (`p = 0.0204`, `₹364.37` vs `₹371.84`) and showed **no measurable lift in week 8** (`-0.03%`, 95% CI: `-7.1%` to `+7.5%`).
-- **(c) Two cities lack order density.** Gurugram and Hyderabad get about **23 and 23 orders per store-night** (`23.4` and `22.6`) against **46 to 48 needed** to break even (`46.3` and `48.2`), driving **83.8%** of total night losses.
+- **(c) Two cities lack order density.** Gurugram and Hyderabad average **23.4 and 22.6 orders per store-night** against **46.3 to 48.2 needed** to break even, driving **83.8%** of total night losses.
 
 > **Does night delivery "build a habit"?** Night repeat rate was **88.1%** with free delivery vs **83.3%** without, but day orders did not clearly rise (`3.45` vs `3.42`, `p = 0.2752`) and the night-order lift was not measurable by week 8.
 

@@ -169,8 +169,23 @@ st.markdown(
     [data-testid="stTabs"] button[aria-label*="scroll" i] { display: none !important; }
 
     /* Cards, metrics, buttons, expanders */
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+        align-items: stretch !important;
+    }
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"] {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stVerticalBlock"],
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="element-container"],
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stElementContainer"],
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetric"] {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+    }
     [data-testid="stMetric"] {
-        height: 100%; background: #FFFFFF !important; border-color: #E2E8F0 !important;
+        display: flex !important; flex-direction: column !important; justify-content: space-between !important;
+        background: #FFFFFF !important; border-color: #E2E8F0 !important;
         border-radius: 10px !important; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         padding: 12px 14px !important;
     }
