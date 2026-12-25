@@ -8,6 +8,7 @@ Design system:
 """
 
 from pathlib import Path
+import importlib
 import json
 import sys
 
@@ -19,6 +20,11 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# Guard against Streamlit Cloud hot-reload keeping an older cached submodule after git push.
+import app.charts as _charts_mod  # noqa: E402
+if not hasattr(_charts_mod, "make_forecast_trajectory_chart"):
+    importlib.reload(_charts_mod)
 
 from app.ask_data import (  # noqa: E402
     MAX_LLM_REQUESTS_PER_SESSION,
