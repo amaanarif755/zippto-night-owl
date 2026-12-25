@@ -518,25 +518,25 @@ with tab_decision:
         "Margin before store cost",
         format_inr_indian(night_all["cm_before_store_per_order"], 2, plus=True),
         border=True,
-        help="22% of goods minus discount, plus fee, minus rider and packaging. Positive in all 4 cities.",
+        help="Variable profit per night order BEFORE fixed dark-store rent/staff. Formula: 22% of (GMV − discount) + delivery fee − rider cost (₹58) − packaging (₹7). Positive in all 4 cities, meaning each extra order helps cover fixed costs.",
     )
     dc2.metric(
         "Store cost per order",
         format_inr_indian(night_all["avg_store_cost"], 2),
         border=True,
-        help="₹2,300 per store-night spread over delivered night orders (₹20,60,800 ÷ 29,343).",
+        help="Fixed dark-store night cost spread over delivered night orders (₹2,300 × 896 store-nights = ₹20,60,800 ÷ 29,343 orders). Includes every operating night, even zero-order nights. Fewer orders = higher cost per order.",
     )
     dc3.metric(
         "Free delivery: margin per user",
         format_inr_indian(float(itt_idx.loc["total_cm_primary", "diff"]), 2, plus=True),
         border=True,
-        help="Difference in total margin per assigned user, before store cost and refunds, across all 42,000 assigned users (p = 0.0204).",
+        help="Experiment effect (free delivery minus control) on TOTAL margin (night + day) per assigned user across all 42,000 users — INCLUDING zero-order users for a fair A/B test. Excludes store cost and refunds. Not the same unit as −₹21.52/night order (p = 0.0204).",
     )
     dc4.metric(
         "Week 8 order lift",
         f"{wk8['lift_pct']:+.2f}%",
         border=True,
-        help=f"No measurable lift. Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}%.",
+        help=f"Extra night orders in the free-delivery group vs control during the final week (16–22 Nov 2026). Likely range (95% CI): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}% (crosses 0%, p = 0.9940), so there is no measurable lift left after novelty fades.",
     )
     st.markdown(
         "<div class='chart-caption' style='margin:2px 0 8px 0;'>"
@@ -725,7 +725,7 @@ with tab_dashboard:
                 min_value=1,
                 max_value=16,
                 key="flt_weeks",
-                help="Week 1 starts 3 Aug 2026. Night delivery launched in week 9 (28 Sep 2026).",
+                help="Week range (1–16). Week 1 starts 3 Aug 2026. Pre-launch = W1–W8 (day only, 0 night orders). Night delivery & free-delivery test launched in week 9 (28 Sep – 22 Nov 2026).",
             )
 
     refund_mode = st.session_state["flt_refund"]
@@ -767,38 +767,38 @@ with tab_dashboard:
             "Orders",
             f"{k['orders']:,}",
             border=True,
-            help="Delivered orders after cleaning (excludes cancelled, test, and duplicate rows).",
+            help="Delivered orders: total completed orders inside your selected filters after cleaning. Excludes 3,702 duplicate rows, 900 test orders, 10,005 refund logs (-R), and 8,661 cancelled orders.",
         )
         m_cols[1].metric(
             "Net GMV",
             format_inr_compact(k["net_gmv"]),
             border=True,
-            help="Gross order value minus refunds linked to those orders.",
+            help="Net GMV (Gross Merchandise Value minus refunds): total rupee value of items sold in the selected orders after subtracting linked refund amounts (-R rows, matched to their parent order's date and hour band).",
         )
         m_cols[2].metric(
             "Average order value",
             format_inr_indian(k["aov_gross"], 2),
             border=True,
-            help="Gross GMV divided by delivered orders.",
+            help="AOV (Average Order Value): average basket size before refunds or delivery fees. Formula: total gross GMV ÷ delivered orders. Smaller baskets at night earn less 22% margin per order.",
         )
         margin_lbl = "Margin per order (night and day combined)" if sel_band == "All" else "Margin per order"
         m_cols[3].metric(
             margin_lbl,
             format_inr_indian(k["cm_after_store_per_order"], 2, plus=True),
             border=True,
-            help="22% of (GMV minus discount) plus fee, minus rider, packaging, refund adjustment, and store-night share.",
+            help="Contribution Margin (profit per order): 22% of (GMV − discount) + delivery fee − rider cost (₹34–₹58 by hour) − packaging (₹7) − refund adjustment (if selected) − fixed night store cost (₹2,300 ÷ store-night orders, frozen before filtering so filters never distort costs).",
         )
         m_cols[4].metric(
             "Repeat rate",
             f"{k['repeat_rate_pct']:.2f}%",
             border=True,
-            help="Share of customers in this selection who placed 2 or more delivered orders.",
+            help="Repeat rate: % of unique customers in the current filtered slice who placed 2 or more delivered orders. Formula: repeat customers ÷ distinct customers. Recalculated dynamically when you change filters.",
         )
         m_cols[5].metric(
             "On-time delivery",
             f"{k['on_time_pct']:.2f}%",
             border=True,
-            help="Share delivered within promised minutes. Night promises 15 min; day promises 10 min.",
+            help="On-time % (SLA): % of delivered orders arriving within promised_minutes (exact match counts as on-time). Caution: night promises 15 min while day promises 10 min, so night and day % are NOT apples-to-apples speed comparisons.",
         )
         st.caption(f"Delivery promise note: {k['promise_note']}.")
         # Stripe / Eternal / DoorDash contextual ratio strip (reactive to every filter)
@@ -1084,25 +1084,25 @@ with tab_experiment:
         "Night orders lift (8 wk)",
         f"{itt_m.loc['night_orders','lift_pct']:+.2f}%",
         border=True,
-        help="0.7467 vs 0.6501 night orders per assigned user (p < 0.0001). Overstates long-term run rate due to novelty decay.",
+        help="Relative % increase in delivered night orders per assigned user (0.7467 in free delivery vs 0.6501 in control, p < 0.0001). Includes all 42,000 assigned users (ITT). Overstates long-term lift because week 1 was +36.6% and week 8 was −0.03%.",
     )
     ec2.metric(
         "Night conversion change",
         f"{100.0 * itt_m.loc['night_converted','diff']:+.2f} pp",
         border=True,
-        help="Share placing >=1 night order: 21.53% vs 21.18% (p = 0.3773 — no clear new-user acquisition).",
+        help="Conversion = % of assigned users who placed at least 1 night order (21.53% free delivery vs 21.18% control; pp = percentage points). p = 0.3773 means free delivery did NOT clearly attract new night shoppers.",
     )
     ec3.metric(
         "Total margin diff / user",
         format_inr_indian(float(itt_m.loc["total_cm_primary", "diff"]), 2, plus=True),
         border=True,
-        help="Before store cost and refunds across all 42,000 assigned users (95% likely range: −₹13.67 to −₹1.16, p = 0.0204).",
+        help="Total contribution margin difference (night + day) per assigned user, free delivery minus control, BEFORE store cost and refunds (₹364.37 vs ₹371.84). 95% CI: −₹13.67 to −₹1.16 (p = 0.0204). Statistically significant loss.",
     )
     ec4.metric(
         "Week 8 lift (final week)",
         f"{wk8['lift_pct']:+.2f}%",
         border=True,
-        help=f"Likely range (95%): {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}% (p = {fmt_p(float(wk8['p_value']))}).",
+        help=f"Final-week check for novelty decay (16–22 Nov 2026). 95% likely range: {wk8['lift_ci_low']:+.1f}% to {wk8['lift_ci_high']:+.1f}% (p = {fmt_p(float(wk8['p_value']))}). Because the range spans 0%, there is no measurable lift left.",
     )
 
     # Core effects dot-plots (one panel per unit!)
@@ -1305,10 +1305,10 @@ with tab_simulator:
             unsafe_allow_html=True,
         )
         fm1, fm2, fm3, fm4 = st.columns(4)
-        fm1.metric("Backtest MAE (winner)", f"{float(win_row['mae']):.2f} / day", border=True, help="Pooled mean absolute error across 112 out-of-sample city-day predictions (W13–W16).")
-        fm2.metric("28-day forecast (today mix)", f"{tot_b['today_total_28d']:,.0f}", border=True, help="Forecast night orders assuming the current 50/50 free-delivery & control mix.")
-        fm3.metric("28-day forecast (₹25 fee)", f"{tot_b['fee25_total_28d']:,.0f}", border=True, help=f"Scaled from each city's control arm ({tot_b['fee25_vs_today_pct']:+.1f}% vs today mix).")
-        fm4.metric("Cities ≥ BE at plan stores", f"{n_above_plan} of 4", border=True, help="Cities where forecast orders/store-night under ₹25 fee meet control-arm break-even at 4/4/2/2 stores.")
+        fm1.metric("Backtest MAE (winner)", f"{float(win_row['mae']):.2f} / day", border=True, help="MAE (Mean Absolute Error): average miss per city-day across 112 out-of-sample rolling backtest predictions (W13–W16, never random splits). Lower = more accurate. 4-week weekday average beat both trend+weekday and seasonal naive.")
+        fm2.metric("28-day forecast (today mix)", f"{tot_b['today_total_28d']:,.0f}", border=True, help="Projected total night orders over 23 Nov – 20 Dec 2026 if Zippto keeps today's 50/50 free-delivery & ₹25 fee mix (PROJECTION, not guaranteed; 8 weeks of history only).")
+        fm3.metric("28-day forecast (₹25 fee)", f"{tot_b['fee25_total_28d']:,.0f}", border=True, help=f"Projected night orders over 23 Nov – 20 Dec 2026 after restoring the ₹25 fee in all 4 cities — scaled using each city's observed control-arm order rate ({tot_b['fee25_vs_today_pct']:+.1f}% vs today mix; PROJECTION).")
+        fm4.metric("Cities ≥ BE at plan stores", f"{n_above_plan} of 4", border=True, help="BE (Break-even): forecast orders per store-night ≥ control-arm orders needed to cover ₹2,300/store-night at 4/4/2/2 stores (Bengaluru, Gurugram, Hyderabad clear BE if orders hold; Mumbai sits ~1.0/night short).")
 
         fc_city = st.segmented_control(
             "City view",
@@ -1386,10 +1386,10 @@ with tab_simulator:
         )
         n_be_cities = int((sim_df["net_result_8wk"] >= 0).sum())
         s_m1, s_m2, s_m3, s_m4 = st.columns(4)
-        s_m1.metric("Active night stores", f"{sum(st_map.values())} of 16", border=True, help="Total night-enabled stores kept open across the 4 cities.")
-        s_m2.metric("Expected orders (8 wk)", f"{int(round(float(sim_df['retained_orders'].sum()))):,}", border=True, help="Projected delivered night orders after applying the retention sliders.")
-        s_m3.metric("Fixed store cost (8 wk)", format_inr_compact(float(sim_df["fixed_store_cost"].sum())), border=True, help="₹2,300 × 56 nights × active stores.")
-        s_m4.metric("Cities breaking even", f"{n_be_cities} of 4", border=True, help="Cities with projected 8-week night result ≥ ₹0.")
+        s_m1.metric("Active night stores", f"{sum(st_map.values())} of 16", border=True, help="Dark stores staying open from 00:00–04:00 IST across the 4 cities (up to 4 per city). Each open store costs ₹2,300 per night regardless of order count.")
+        s_m2.metric("Expected orders (8 wk)", f"{int(round(float(sim_df['retained_orders'].sum()))):,}", border=True, help="Projected 8-week delivered night orders from the selected fee arm (₹25 = control, ₹0 = free delivery), multiplied by your % retained slider. Store cuts assume demand retention (untested).")
+        s_m3.metric("Fixed store cost (8 wk)", format_inr_compact(float(sim_df["fixed_store_cost"].sum())), border=True, help="Total fixed dark-store cost over 8 weeks (56 nights). Formula: ₹2,300 × 56 nights × active night stores. Closing 1 store saves ₹1.29 lakh per 8 weeks.")
+        s_m4.metric("Cities breaking even", f"{n_be_cities} of 4", border=True, help="Count of cities whose projected 8-week night result (orders × unit margin − fixed store cost) is ≥ ₹0 under the current simulator assumptions (PROJECTION, not observed).")
 
         # 2. One-click Preset buttons
         st.caption("Quick scenarios:")
