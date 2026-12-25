@@ -1,0 +1,241 @@
+{
+  "bonus_id": "4B",
+  "title": "4-Week Night Demand Forecast (23 Nov \u2013 20 Dec 2026)",
+  "history_window": "2026-09-28 to 2026-11-22 (56 nights, W9\u2013W16)",
+  "forecast_window": "2026-11-23 to 2026-12-20 (28 nights, W17\u2013W20)",
+  "backtest_design": "Expanding-window rolling origin, 4 folds (W13\u2013W16), 7-day horizon = 112 city-day forecasts per model",
+  "winner_model": "weekday_avg_4w",
+  "winner_label": "4-week weekday average",
+  "winner_rule": "Lowest pooled out-of-sample city-day MAE across 4 rolling folds",
+  "model_comparison": [
+    {
+      "model": "weekday_avg_4w",
+      "n_city_days": 112,
+      "mae": 9.951,
+      "rmse": 12.507,
+      "mape_pct": 8.234,
+      "bias": -3.183,
+      "model_label": "4-week weekday average",
+      "is_winner": true
+    },
+    {
+      "model": "trend_weekday",
+      "n_city_days": 112,
+      "mae": 10.35,
+      "rmse": 13.245,
+      "mape_pct": 8.216,
+      "bias": 4.22,
+      "model_label": "Linear trend + weekday",
+      "is_winner": false
+    },
+    {
+      "model": "seasonal_naive",
+      "n_city_days": 112,
+      "mae": 11.464,
+      "rmse": 14.591,
+      "mape_pct": 9.255,
+      "bias": -0.196,
+      "model_label": "Seasonal naive (last week)",
+      "is_winner": false
+    }
+  ],
+  "overall_total_resid_std": 22.13,
+  "overall_backtest_90_cov_pct": 85.7,
+  "totals": {
+    "hist_avg_daily": 523.98,
+    "hist_28d_equiv": 14671.5,
+    "today_total_28d": 14280.0,
+    "today_avg_daily": 510.0,
+    "fee25_total_28d": 13287.7,
+    "fee25_avg_daily": 474.56,
+    "fee25_vs_today_pct": -6.95
+  },
+  "city_summary": [
+    {
+      "city": "Bengaluru",
+      "winner_mae": 12.06,
+      "winner_mape_pct": 7.27,
+      "resid_std": 12.85,
+      "backtest_90_cov_pct": 89.3,
+      "hist_avg_daily": 179.82,
+      "fee25_scale_factor": 0.9486,
+      "today_total_28d": 4844.0,
+      "today_avg_daily": 173.0,
+      "today_ord_per_sn_4st": 43.25,
+      "be_ord_per_sn_today": 46.57,
+      "fee25_total_28d": 4595.0,
+      "fee25_avg_daily": 164.11,
+      "planned_stores": 4,
+      "fee25_ord_per_sn_plan": 41.03,
+      "be_ord_per_sn_fee25": 37.2,
+      "gap_vs_be_plan": 3.83
+    },
+    {
+      "city": "Mumbai",
+      "winner_mae": 12.69,
+      "winner_mape_pct": 8.26,
+      "resid_std": 16.18,
+      "backtest_90_cov_pct": 92.9,
+      "hist_avg_daily": 160.23,
+      "fee25_scale_factor": 0.9161,
+      "today_total_28d": 4418.0,
+      "today_avg_daily": 157.79,
+      "today_ord_per_sn_4st": 39.45,
+      "be_ord_per_sn_today": 47.91,
+      "fee25_total_28d": 4047.5,
+      "fee25_avg_daily": 144.55,
+      "planned_stores": 4,
+      "fee25_ord_per_sn_plan": 36.14,
+      "be_ord_per_sn_fee25": 37.14,
+      "gap_vs_be_plan": -1.0
+    },
+    {
+      "city": "Gurugram",
+      "winner_mae": 7.36,
+      "winner_mape_pct": 8.3,
+      "resid_std": 8.95,
+      "backtest_90_cov_pct": 82.1,
+      "hist_avg_daily": 93.55,
+      "fee25_scale_factor": 0.9022,
+      "today_total_28d": 2567.0,
+      "today_avg_daily": 91.68,
+      "today_ord_per_sn_4st": 22.92,
+      "be_ord_per_sn_today": 48.23,
+      "fee25_total_28d": 2316.0,
+      "fee25_avg_daily": 82.71,
+      "planned_stores": 2,
+      "fee25_ord_per_sn_plan": 41.36,
+      "be_ord_per_sn_fee25": 37.66,
+      "gap_vs_be_plan": 3.7
+    },
+    {
+      "city": "Hyderabad",
+      "winner_mae": 7.7,
+      "winner_mape_pct": 9.1,
+      "resid_std": 8.93,
+      "backtest_90_cov_pct": 92.9,
+      "hist_avg_daily": 90.38,
+      "fee25_scale_factor": 0.9503,
+      "today_total_28d": 2451.0,
+      "today_avg_daily": 87.54,
+      "today_ord_per_sn_4st": 21.88,
+      "be_ord_per_sn_today": 46.32,
+      "fee25_total_28d": 2329.2,
+      "fee25_avg_daily": 83.18,
+      "planned_stores": 2,
+      "fee25_ord_per_sn_plan": 41.59,
+      "be_ord_per_sn_fee25": 36.35,
+      "gap_vs_be_plan": 5.24
+    }
+  ],
+  "weekly_totals": [
+    {
+      "fc_week": 1,
+      "start_date": "2026-11-23",
+      "end_date": "2026-11-29",
+      "today_orders": 3570.0,
+      "fee25_orders": 3321.9
+    },
+    {
+      "fc_week": 2,
+      "start_date": "2026-11-30",
+      "end_date": "2026-12-06",
+      "today_orders": 3570.0,
+      "fee25_orders": 3321.9
+    },
+    {
+      "fc_week": 3,
+      "start_date": "2026-12-07",
+      "end_date": "2026-12-13",
+      "today_orders": 3570.0,
+      "fee25_orders": 3321.9
+    },
+    {
+      "fc_week": 4,
+      "start_date": "2026-12-14",
+      "end_date": "2026-12-20",
+      "today_orders": 3570.0,
+      "fee25_orders": 3321.9
+    }
+  ],
+  "fold_details": [
+    {
+      "fold": "W13",
+      "model": "seasonal_naive",
+      "mae": 9.357,
+      "mape_pct": 7.594
+    },
+    {
+      "fold": "W13",
+      "model": "trend_weekday",
+      "mae": 7.281,
+      "mape_pct": 6.362
+    },
+    {
+      "fold": "W13",
+      "model": "weekday_avg_4w",
+      "mae": 9.455,
+      "mape_pct": 7.976
+    },
+    {
+      "fold": "W14",
+      "model": "seasonal_naive",
+      "mae": 13.607,
+      "mape_pct": 11.143
+    },
+    {
+      "fold": "W14",
+      "model": "trend_weekday",
+      "mae": 13.244,
+      "mape_pct": 10.472
+    },
+    {
+      "fold": "W14",
+      "model": "weekday_avg_4w",
+      "mae": 10.705,
+      "mape_pct": 8.863
+    },
+    {
+      "fold": "W15",
+      "model": "seasonal_naive",
+      "mae": 9.429,
+      "mape_pct": 7.302
+    },
+    {
+      "fold": "W15",
+      "model": "trend_weekday",
+      "mae": 9.91,
+      "mape_pct": 7.632
+    },
+    {
+      "fold": "W15",
+      "model": "weekday_avg_4w",
+      "mae": 10.375,
+      "mape_pct": 8.168
+    },
+    {
+      "fold": "W16",
+      "model": "seasonal_naive",
+      "mae": 13.464,
+      "mape_pct": 10.979
+    },
+    {
+      "fold": "W16",
+      "model": "trend_weekday",
+      "mae": 10.965,
+      "mape_pct": 8.399
+    },
+    {
+      "fold": "W16",
+      "model": "weekday_avg_4w",
+      "mae": 9.268,
+      "mape_pct": 7.928
+    }
+  ],
+  "limitations": [
+    "Only 8 weeks (56 nights) of post-launch history \u2014 thin base for multi-week forecasting.",
+    "Free-delivery novelty faded from +36.6% (W1) to \u22120.03% (W8), so flat/naive models may misread post-novelty demand.",
+    "No holiday, weather, or promo-calendar features (late Nov / Dec seasonality is unmodelled).",
+    "\u20b925 fee-restored scenario scales proportionally from each city's control arm (PROJECTION, not guaranteed retention)."
+  ]
+}

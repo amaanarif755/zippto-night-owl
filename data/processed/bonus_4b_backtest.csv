@@ -1,0 +1,4 @@
+model,n_city_days,mae,rmse,mape_pct,bias,model_label,is_winner
+weekday_avg_4w,112,9.951,12.507,8.234,-3.183,4-week weekday average,True
+trend_weekday,112,10.35,13.245,8.216,4.22,Linear trend + weekday,False
+seasonal_naive,112,11.464,14.591,9.255,-0.196,Seasonal naive (last week),False
