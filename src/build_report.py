@@ -937,7 +937,7 @@ def build_all() -> None:
   <li><b>Public GitHub Repository:</b> <a href="{REPO_URL}">{REPO_URL}</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>
   <li><b>Live Dashboard:</b> <a href="{LIVE_URL}">{LIVE_URL}</a> (runs on committed <code>data/processed/</code> files; if asleep after 12 hours idle, click <i>“Yes, get this app back up!”</i>).</li>
   <li><b>Pinned Dependencies:</b> <code>duckdb==2.0.1</code>, <code>pandas==3.1.2</code>, <code>numpy==2.5.5</code>, <code>scipy==1.18.1</code>, <code>streamlit==1.69.0</code>, <code>plotly==7.2.0</code>, <code>pyarrow==26.0.1</code>, <code>pytest>=8.0.0</code>.</li>
-  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
+  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
 </ul>
 <div class="footer-line">
   <span>Zippto Night Owl — Round 2 Data Analyst (Gen AI) Build</span>

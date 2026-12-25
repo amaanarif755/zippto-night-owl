@@ -85,5 +85,5 @@
       "p_value": 0.5274898568255975
     }
   },
-  "caveat": "Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause."
+  "caveat": "Customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause."
 }

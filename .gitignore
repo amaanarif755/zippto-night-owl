@@ -17,6 +17,9 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 
+# Local interview prep (never commit)
+docs/WALKTHROUGH.md
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

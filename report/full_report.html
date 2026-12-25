@@ -495,7 +495,7 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
     <tr><td class="left">1:1 exact match DiD (sensitivity)</td><td class="left">Observational (not causal)</td><td>8,966 pairs</td><td>—</td><td>—</td><td>-0.0207</td><td>[-0.0904, +0.0489]</td><td>0.5592</td></tr>
   </tbody>
 </table>
-<p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on 81 of 96 exact (city, pre-launch day orders) strata (99.98% of night users matched). Bootstrap 95% CI on matched DiD: [-0.0825, +0.0246]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): +0.0029 (95% CI: [-0.0405, +0.0463], p = 0.8960). <b>Caveat:</b> Observational only: customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.</p>
+<p style="font-size:7.3pt;color:#475569;margin:2px 0 4px 0;">Matched on 81 of 96 exact (city, pre-launch day orders) strata (99.98% of night users matched). Bootstrap 95% CI on matched DiD: [-0.0825, +0.0246]. Pre-launch parallel-trends check (W5–W8 minus W1–W4): +0.0029 (95% CI: [-0.0405, +0.0463], p = 0.8960). <b>Caveat:</b> Customers chose whether to order at night, so unobserved changes (schedule, appetite, promotions, or life events) could differ between groups. Matching on city and pre-launch day orders cannot prove cause.</p>
 </div>
 
 
@@ -504,7 +504,7 @@ ORDER BY CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN 0 ELSE 1 EN
   <li><b>Public GitHub Repository:</b> <a href="https://github.com/amaanarif755/zippto-night-owl">https://github.com/amaanarif755/zippto-night-owl</a> (<code>data/raw/</code>, source zip, and <code>.duckdb</code> gitignored).</li>
   <li><b>Live Dashboard:</b> <a href="https://zippto-night-owl-amaan.streamlit.app/">https://zippto-night-owl-amaan.streamlit.app/</a> (runs on committed <code>data/processed/</code> files; if asleep after 12 hours idle, click <i>“Yes, get this app back up!”</i>).</li>
   <li><b>Pinned Dependencies:</b> <code>duckdb==2.0.1</code>, <code>pandas==3.1.2</code>, <code>numpy==2.5.5</code>, <code>scipy==1.18.1</code>, <code>streamlit==1.69.0</code>, <code>plotly==7.2.0</code>, <code>pyarrow==26.0.1</code>, <code>pytest>=8.0.0</code>.</li>
-  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
+  <li><b>Reproduce:</b> Unzip dataset into <code>data/raw/</code> → <code>python src/run_cleaning.py</code> → <code>python src/run_m2_m3.py</code> → <code>python analysis/experiment.py</code> → <code>python analysis/bonus_4a_spillover.py</code> → <code>python src/export_dashboard_data.py</code> → <code>pytest -v</code> → <code>streamlit run app/streamlit_app.py</code>.</li>
 </ul>
 <div class="footer-line">
   <span>Zippto Night Owl — Round 2 Data Analyst (Gen AI) Build</span>

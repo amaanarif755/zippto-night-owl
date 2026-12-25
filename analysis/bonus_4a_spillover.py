@@ -283,7 +283,7 @@ def compute_bonus_4a(save: bool = True) -> dict:
             },
         },
         "caveat": (
-            "Observational only: customers chose whether to order at night, so unobserved "
+            "Customers chose whether to order at night, so unobserved "
             "changes (schedule, appetite, promotions, or life events) could differ between groups. "
             "Matching on city and pre-launch day orders cannot prove cause."
         ),
